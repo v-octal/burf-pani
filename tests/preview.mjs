@@ -1,0 +1,93 @@
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const url = process.env.GAME_URL ?? 'http://127.0.0.1:5173'
+const errors = []
+async function save(page, name) {
+  await page.waitForTimeout(350)
+  const path = join(tmpdir(), name + '.jpg')
+  await page.screenshot({ path, quality: 91 })
+  console.log(path)
+}
+async function open(width, height, hasTouch = false) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch })
+  page.on('pageerror', (e) => errors.push(e))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /WebGL|shader/i.test(message.text())) errors.push(message.text())
+  })
+  await page.goto(url)
+  await page.locator('#loading').waitFor({ state: 'hidden', timeout: 12000 })
+  return page
+}
+try {
+  const page = await open(1344, 800)
+  await save(page, 'lobby')
+  await page.locator('#settings').click()
+  const invert = page.locator('#invertTrackpad')
+  assert.equal(await invert.isChecked(), true)
+  await save(page, 'settings')
+  await invert.uncheck()
+  await page.locator('#resume').click()
+  await page.reload()
+  await page.locator('#loading').waitFor({ state: 'hidden' })
+  await page.locator('#settings').click()
+  assert.equal(await invert.isChecked(), false)
+  await page.locator('#resume').click()
+  await page.locator('#help').click()
+  await save(page, 'help')
+  await page.locator('#resume').click()
+  await page.locator('#role button').click()
+  assert.equal(await page.locator('#role b').textContent(), 'Runner')
+  await page.keyboard.press('v')
+  await save(page, 'first')
+  await page.locator('#play').click()
+  assert.equal(await page.locator('#score span').textContent(), '0 / 5')
+  assert.equal(await page.locator('#objective .scrap').count(), 1)
+  assert.equal(await page.locator('#pov span').textContent(), '1st Person')
+  await save(page, 'first-match')
+  await page.keyboard.down('w')
+  await page.waitForTimeout(1000)
+  await page.keyboard.up('w')
+  await page.keyboard.press('v')
+  assert.equal(await page.locator('#pov span').textContent(), '3rd Person')
+  await save(page, 'game')
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ timeout: 3000 })
+  assert.equal(await invert.isChecked(), false)
+  await invert.check()
+  const time = await page.locator('#time span').textContent()
+  await page.waitForTimeout(500)
+  assert.equal(await page.locator('#time span').textContent(), time)
+  await page.locator('#exit').click()
+  await page.keyboard.press('Space')
+  await page.locator('#match').waitFor({ timeout: 5000 })
+  if (process.argv.includes('--round')) {
+    await page.locator('dialog').waitFor({ timeout: 200000 })
+    await save(page, 'result')
+    await page.locator('#resume').click()
+    await page.locator('dialog').waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('#time span').textContent(), '1:30')
+    await page.waitForFunction(() => document.querySelector('#time span').textContent === '1:29')
+    assert.equal(await page.locator('dialog').isVisible(), false)
+  }
+  await page.close()
+  const phone = await open(390, 844, true)
+  await save(phone, 'mobile')
+  await phone.locator('#play').tap()
+  assert.equal(await phone.locator('#sprint').isVisible(), true)
+  assert.equal(await phone.locator('#score span').textContent(), '0 / 5')
+  await phone.locator('#objective .scrap').waitFor({ state: 'attached' })
+  await phone.locator('#pov').tap()
+  await save(phone, 'mobile-game')
+  await phone.setViewportSize({ width: 844, height: 390 })
+  await save(phone, 'landscape')
+  await phone.locator('#pause').tap()
+  await phone.locator('#exit').tap()
+  await save(phone, 'landscape-lobby')
+  assert.deepEqual(errors, [])
+  console.log('Browser checks passed')
+} finally {
+  await browser.close()
+}

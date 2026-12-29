@@ -1,0 +1,31 @@
+{
+  "name": "burf-pani",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "balance": "node --experimental-strip-types tests/balance.mjs",
+    "preview": "vite preview",
+    "test:multiplayer": "node --experimental-strip-types tests/multiplayer-browser.mjs",
+    "test:browser": "node tests/preview.mjs",
+    "postbuild": "node scripts/standalone.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "description": "A 3D courtyard freeze-tag game.",
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.188.0",
+    "prettier": "^3.8.1",
+    "typescript": "^7.1.2",
+    "vite": "^7.3.8"
+  },
+  "type": "module"
+}

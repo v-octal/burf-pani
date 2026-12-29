@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Burf Pani · Art direction</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: clamp(12px, 2vw, 32px);
+      background: #121316;
+      color: #fbf8ef;
+      font:
+        15px system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: min(1600px, calc((100dvh - 175px) * 1.7778));
+      margin: auto;
+    }
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0;
+      letter-spacing: -0.7px;
+    }
+    small {
+      color: #b9b7b1;
+      font-size: 13px;
+    }
+    img {
+      width: 100%;
+      border-radius: 10px;
+      display: block;
+      aspect-ratio: 16/9;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin-top: 14px;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      font-size: clamp(12px, 1vw, 16px);
+      text-align: left;
+      padding: 13px 10px;
+      cursor: pointer;
+      color: inherit;
+      border: 0;
+      background: #28292e;
+      border-radius: 8px;
+    }
+    button:hover {
+      background: #424349;
+    }
+    button[aria-pressed='true'] {
+      background: #ffe467;
+      color: #121316;
+    }
+    strong {
+      margin-right: 0.55em;
+      opacity: 0.65;
+    }
+    @media (max-width: 940px), (max-height: 620px) {
+      main {
+        max-width: 100%;
+      }
+      nav {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+      header {
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 18px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>Burf Pani · Art direction</h1>
+      <small>Use ← → or 1–5 to compare concepts</small>
+    </header>
+    <a id="full" target="_blank" rel="noopener"><img alt="Burf Pani concept preview" id="preview" /></a>
+    <nav aria-label="Concepts">
+      <button data-file="1-gully-ink.png"><strong>01</strong>Gully Ink</button
+      ><button data-file="2-monsoon-memories.png"><strong>02</strong>Monsoon Memories</button
+      ><button data-file="3-clay-colony.png"><strong>03</strong>Clay Colony</button
+      ><button data-file="4-neon-naka.png"><strong>04</strong>Neon Naka</button
+      ><button data-file="5-last-bell.png"><strong>05</strong>Last Bell</button>
+    </nav>
+  </main>
+  <script>
+    const buttons = Array.from(document.querySelectorAll('button'))
+    let index = 0
+    function show(n) {
+      index = (n + buttons.length) % buttons.length
+      const selected = buttons[index]
+      document.querySelector('#preview').src = selected.dataset.file
+      document.querySelector('#preview').alt = selected.textContent + ' game concept'
+      document.querySelector('#full').href = selected.dataset.file
+      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
+    }
+    buttons.forEach((b, i) => {
+      b.onclick = () => show(i)
+      new Image().src = b.dataset.file
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') show(index - 1)
+      if (e.key === 'ArrowRight') show(index + 1)
+      if (/^[1-5]$/.test(e.key)) show(Number(e.key) - 1)
+    })
+    show(0)
+  </script>
+</html>

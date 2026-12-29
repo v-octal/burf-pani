@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Burf Pani · Last Bell</title>
+    <meta name="theme-color" content="#fff8e6" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E❄️%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="labels"></div>
+    <div id="vignette"></div>
+    <header>
+      <div id="brand" role="img" aria-label="Burf Pani"></div>
+      <div id="setup">
+        <button id="teams" title="Change team sizes" aria-label="Change team sizes">
+          <span></span><i data-icon="edit"></i>
+        </button>
+        <button id="multiplayer"><i data-icon="friends"></i>Multiplayer</button>
+      </div>
+      <div id="status" hidden>
+        <div class="pill" id="time"><i data-icon="clock"></i><span>1:30</span></div>
+        <div class="pill" id="score"><i data-icon="ice"></i><span>0 / 5</span></div>
+      </div>
+      <nav>
+        <button id="help" aria-label="How to play" title="How to play">?</button>
+        <button id="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
+        <button id="sound" aria-label="Mute" title="Toggle sound"><i data-icon="sound"></i></button>
+        <button id="full" aria-label="Fullscreen" title="Fullscreen"><i data-icon="full"></i></button>
+        <button id="pause" aria-label="Pause" title="Pause (Esc)" hidden><i data-icon="pause"></i></button>
+      </nav>
+    </header>
+    <div id="lobby">
+      <div class="choice" id="role">
+        <button aria-label="Change role" class="choiceButton"><i data-icon="ice"></i><b>Denner</b></button>
+      </div>
+      <button class="primary" id="play" aria-label="Play"></button>
+      <div class="choice" id="camera">
+        <button aria-label="Switch camera" title="Switch camera (V)" class="choiceButton">
+          <i data-icon="camera"></i><b>3rd Person</b>
+        </button>
+      </div>
+    </div>
+    <div id="match" hidden>
+      <div id="danger"></div>
+      <div id="bearing" hidden>
+        <svg viewBox="0 0 48 26" aria-hidden="true"><path d="M3 22L24 4L45 22L24 16Z" /></svg>
+      </div>
+      <div id="cross"></div>
+      <div id="notice"></div>
+      <canvas id="map" width="300" height="300"></canvas>
+      <div id="objective" class="pill"><span></span></div>
+      <div
+        id="energy"
+        role="meter"
+        aria-label="Stamina"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="100"
+      >
+        <span>Stamina</span>
+        <section><div></div></section>
+        <b>100%</b>
+      </div>
+      <button id="swap" aria-label="Swap runner" hidden><kbd>E</kbd><span>Swap</span></button>
+      <button id="pov" aria-label="Switch view" class="pill">
+        <i data-icon="camera"></i><span>3rd Person</span> <kbd>V</kbd>
+      </button>
+      <div id="touch">
+        <div id="stick"><div></div></div>
+        <button id="jump" aria-label="Jump">↑</button><button id="sprint" aria-label="Sprint">⚡</button>
+      </div>
+    </div>
+    <dialog id="modal" aria-labelledby="heading">
+      <div id="standard">
+        <h1 id="heading"></h1>
+        <div id="copy"></div>
+        <div id="teamSettings" hidden>
+          <div class="teamRow" id="chasers">
+            <strong><i data-icon="ice"></i>Chasers</strong>
+            <button aria-label="Fewer chasers">−</button><output>1</output
+            ><button aria-label="More chasers">+</button>
+          </div>
+          <div class="teamRow" id="runners">
+            <strong><i data-icon="runner"></i>Runners</strong>
+            <button aria-label="Fewer runners">−</button><output>5</output
+            ><button aria-label="More runners">+</button>
+          </div>
+          <div id="teamInfo"><span aria-live="polite"></span><button id="defaults">Reset teams</button></div>
+        </div>
+        <label id="cameraSettings" hidden>
+          <span>Invert touchpad camera<small>Two-finger swipes and wheel scrolling</small></span>
+          <input type="checkbox" role="switch" id="invertTrackpad" checked />
+        </label>
+        <button id="resume" class="primary"></button>
+        <button id="exit">Back to lobby</button>
+      </div>
+      <div id="room" hidden>
+        <h1 id="roomTitle">Multiplayer</h1>
+        <p id="roomInfo"></p>
+        <div id="roomMenu" class="pair">
+          <button id="host" class="yellow">Host game</button>
+          <button id="join">Join game</button>
+        </div>
+        <div id="roster" hidden></div>
+        <div id="inviteTools" hidden>
+          <div class="pair">
+            <select id="seat" aria-label="Friend’s character"></select>
+            <button id="invite">Invite friend</button>
+          </div>
+          <details id="lanOptions">
+            <summary>Having trouble connecting?</summary>
+            <p>
+              Enter this device’s private IPv4 address before making an invite. This shares it with your
+              friend if your network blocks local discovery.
+            </p>
+            <input
+              id="lan"
+              type="text"
+              maxlength="15"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="e.g. 192.168.1.10"
+              aria-label="Host LAN address"
+            />
+          </details>
+        </div>
+        <div id="outgoing" hidden>
+          <label for="outCode"></label>
+          <div class="pair">
+            <textarea id="outCode" rows="2" readonly spellcheck="false"></textarea
+            ><button id="copyCode">Copy</button>
+          </div>
+        </div>
+        <div id="incoming" hidden>
+          <label for="inCode"></label>
+          <textarea
+            id="inCode"
+            rows="2"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            maxlength="32000"
+          ></textarea>
+        </div>
+        <p id="roomStatus" role="status"></p>
+        <button id="connect" class="yellow" hidden></button>
+        <button id="launch" class="yellow" hidden>Start match</button>
+        <button id="roomBack">Back to lobby</button>
+      </div>
+    </dialog>
+    <div id="loading">Loading courtyard…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
