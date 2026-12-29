@@ -195,7 +195,7 @@ function lock() {
 function options() {
   return { lead: playRunner ? Math.min(3, teams.chasers + teams.runners - 1) : 0, teams }
 }
-const room = setupRoom(options, begin, leave, announce)
+const room = setupRoom(options, begin, leave, announce, returnToLobby)
 function multiplayer() {
   return session instanceof HostedMatch || session instanceof GuestMatch
 }
@@ -301,7 +301,7 @@ $('#pause').onclick = pause
 function resume() {
   modal.close()
   if (mode === 'end') {
-    if (session instanceof HostedMatch) room.launch()
+    if (session instanceof HostedMatch) room.regroup()
     else if (!multiplayer()) start()
   } else if (mode === 'paused') {
     mode = 'playing'
@@ -316,9 +316,12 @@ modal.oncancel = (e) => {
 $('#resume').onclick = resume
 $('#exit').onclick = leave
 function leave() {
+  room.reset()
+  returnToLobby()
+}
+function returnToLobby() {
   mode = 'lobby'
   unlockPointer()
-  room.reset()
   session = new LocalHost()
   yaw = pitch = 0
   modal.close()
@@ -356,11 +359,11 @@ function finish(f: Frame) {
       ' / ' +
       f.teams.runners +
       '</p>',
-    'Play again',
+    session instanceof HostedMatch ? 'Team lobby' : 'Play again',
   )
   if (session instanceof GuestMatch) {
     $('#resume').hidden = true
-    $('#copy').insertAdjacentHTML('beforeend', '<p>Waiting for the host to start another round…</p>')
+    $('#copy').insertAdjacentHTML('beforeend', '<p>Waiting for the host to reopen the team lobby…</p>')
   }
   effect(400, win ? 1300 : 80, 0.6)
 }
@@ -720,17 +723,63 @@ async function boot() {
   // staged lobby or starting a smaller match, reusing them on later rounds.
   const kids: { group: T.Group; draw: ReturnType<typeof kid> }[] = []
   let activeCount = 0
-  function resizeRoster(count: number) {
+  function ensureModels(count: number) {
     while (kids.length < count) {
       const group = new T.Group()
+      group.visible = false
       scene.add(group)
       kids.push({ group, draw: kid(group, kids.length) })
     }
+  }
+  function resizeRoster(count: number) {
+    ensureModels(count)
     kids.forEach(({ group }, i) => {
       group.visible = i < count
       if (!group.visible) labels[i].hidden = true
     })
     activeCount = count
+  }
+  // Take one portrait per player using their existing model. Reuse the
+  // renderer, then restore the model before drawing the courtyard.
+  const studio = new T.Scene()
+  const lens = new T.OrthographicCamera(-0.76, 0.76, 0.76, -0.76, 0.1, 10)
+  lens.position.set(0, 1.84, 4)
+  const keyLight = new T.DirectionalLight(0xffebc8, 3.4)
+  keyLight.position.set(3, 5, 4)
+  studio.add(keyLight, new T.HemisphereLight(0xfffaff, 0xffdbbb, 2))
+  const models = initial(0, MAX_TEAMS).players
+  function portraits() {
+    const missing = document.querySelectorAll<HTMLCanvasElement>('#roster [data-portrait]')
+    if (!missing.length) return
+    const ratio = renderer.getPixelRatio()
+    const side = Math.min(224, canvas.width, canvas.height)
+    const old = renderer.getViewport(new T.Vector4())
+    renderer.setViewport(0, 0, side / ratio, side / ratio)
+    for (const photo of missing) {
+      const id = Number(photo.dataset.portrait)
+      ensureModels(id + 1)
+      const model = kids[id]
+      const visible = model.group.visible
+      studio.add(model.group)
+      model.group.visible = true
+      studio.background = new T.Color(['#ffc85b', '#86dfed', '#fbb69d', '#c6b6ff'][id % 4])
+      model.draw(
+        { ...models[id], x: 0, z: 0, yaw: Math.PI + (id % 2 ? 0.26 : -0.26) },
+        1,
+        0,
+        false,
+        false,
+        false,
+      )
+      renderer.render(studio, lens)
+      photo
+        .getContext('2d')!
+        .drawImage(canvas, 0, canvas.height - side, side, side, 0, 0, photo.width, photo.height)
+      scene.add(model.group)
+      model.group.visible = visible
+      delete photo.dataset.portrait
+    }
+    renderer.setViewport(old)
   }
   let previous = performance.now()
   function render(ms: number) {
@@ -742,7 +791,10 @@ async function boot() {
     const lobby = mode === 'lobby',
       f = lobby ? ready : session.read()
     if (activeCount !== f.players.length) resizeRoster(f.players.length)
-    if (lobby) stage(camera.aspect)
+    if (lobby) {
+      if (modal.open && room.humans.size) portraits()
+      stage(camera.aspect)
+    }
     positionCamera(f, mode === 'playing' ? dt : 0)
     cutaway(!first && !lobby, camera, f.players[lobby ? 0 : session.localId], lobby)
     camera.updateMatrixWorld()

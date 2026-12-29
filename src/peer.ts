@@ -1,11 +1,21 @@
 // Manual, non-trickle signaling. Every invite belongs to one connection.
-// No signaling service, STUN/TURN servers or media tracks.
+// STUN discovers a public route. Both modes keep gameplay peer to peer.
+export const publicSTUN: RTCIceServer[] = [
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:stun.l.google.com:19302' },
+]
+export function hasPublicRoute(sdp: string) {
+  return /^a=candidate:.* typ srflx\b/m.test(sdp)
+}
+
 export function readCode(raw: string, kind: 'invite' | 'reply', expected?: string) {
   const code = raw.replace(/\s/g, '')
+  if (code.startsWith('BP1-'))
+    throw Error('Older game version. Both players should refresh and create a new invite.')
   const [prefix, key, data] = code.split('.')
   if (
     code.length < 32000 &&
-    prefix === 'BP1-' + kind &&
+    prefix === 'BP2-' + kind &&
     /^[a-f0-9]{24}$/.test(key) &&
     data &&
     code.split('.').length === 3
@@ -30,8 +40,9 @@ export function readCode(raw: string, kind: 'invite' | 'reply', expected?: strin
 }
 
 export class Peer {
-  private pc = new RTCPeerConnection({ iceServers: [] })
-  private channel = this.pc.createDataChannel('burf-pani', { negotiated: true, id: 0 })
+  private pc: RTCPeerConnection
+  private channel: RTCDataChannel
+  publicRoute = false
   private timer = 0
   private closed = false
   private key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
@@ -40,7 +51,9 @@ export class Peer {
   onopen = () => {}
   onmessage = (_packet: any) => {}
   onlost = () => {}
-  constructor() {
+  constructor(internet: boolean) {
+    this.pc = new RTCPeerConnection({ iceServers: internet ? publicSTUN : [] })
+    this.channel = this.pc.createDataChannel('burf-pani', { negotiated: true, id: 0 })
     const fail = () => {
       if (this.closed) return
       this.close()
@@ -83,7 +96,7 @@ export class Peer {
           pc.onicegatheringstatechange = null
           resolve()
         }
-        const timeout = window.setTimeout(finish, 5000)
+        const timeout = window.setTimeout(finish, 6500)
         pc.onicegatheringstatechange = () => {
           if (pc.iceGatheringState === 'complete') finish()
         }
@@ -98,7 +111,8 @@ export class Peer {
         /^a=candidate:.*? [^ ]+\.local \d+ typ host.*$/gm,
         (line) => line + '\r\n' + line.replace(/ [^ ]+\.local /, ' ' + lan + ' '),
       )
-    return 'BP1-' + kind + '.' + this.key + '.' + btoa(sdp)
+    this.publicRoute = hasPublicRoute(sdp)
+    return 'BP2-' + kind + '.' + this.key + '.' + btoa(sdp)
   }
   invite(lan = '') {
     if (lan && !validLAN(lan)) throw Error('Enter your private IPv4 address or leave it blank.')

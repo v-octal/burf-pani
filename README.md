@@ -39,30 +39,37 @@ The minimap rotates with the camera. Yellow is you, red marks other chasers, nav
 
 ![A third-person match as a runner in Last Bell](docs/last-bell-match.jpg)
 
-## Multiplayer without a server
+## Multiplayer
 
-Each player opens their own copy of the same `dist/Burf-Pani.html` in a WebRTC-capable browser. No web host or internet connection is required when using the file. Use the same Wi-Fi or LAN with device-to-device traffic allowed. The ordinary **Play** button still starts solo play.
+[Open the game](https://v-octal.github.io/burf-pani/) or use the standalone HTML file. Everyone needs the same build and a WebRTC-capable browser. The ordinary **Play** button starts solo play.
 
-1. The host picks team counts and their own role in the lobby, then opens **Multiplayer → Host game**. Choose a character for a friend and select **Invite friend**.
-2. Send the whole invite privately. The guest selects **Multiplayer → Join game**, pastes the invite and selects **Create reply**. Send the reply back to the host. Leave both windows open.
-3. The host pastes the reply and selects **Connect**. Once the friend appears in the room, repeat with a fresh invite for each additional player. Invite and reply codes contain connection details and may include local addresses.
-4. Select **Start match**. CPU players fill open spots. Each person controls their own camera and character. A star by a name and a ring on the minimap mark other human players. Click the court to capture the mouse. Calling for Pani works across devices. Swapping characters is solo-only.
-5. Opening the menu releases your controls while the match continues. The host can start a rematch without new codes. A CPU replaces a guest who leaves mid-match. Closing the host ends the room for everyone.
+1. The host chooses the team sizes in Settings. Each person opens **Multiplayer**. Leave **Internet play** checked to try connecting across networks. For local play without external services, turn it off on every device.
+2. The host selects **Host game → Invite friend** and privately sends the whole invite. The guest opens **Join game**, pastes the invite and selects **Create reply**. Keep both windows open.
+3. Send the reply back to the host. The host pastes it and selects **Connect**. Repeat with a fresh invite for each friend. The BP2 codes contain connection details, which can include public and local IP addresses. Old BP1 codes require a refresh and a fresh invite.
+4. In the **Team lobby**, everyone chooses **Chaser** or **Runner**. The host starts with their previous selection. Tap a selected role to free it for a teammate. Each person selects **Ready up** or **Unready** to change their choice. The host can start when everyone is ready. The CPU fills all remaining places.
+5. Each person controls their own camera and character. A star by a name and a ring on the minimap mark other human players. Click the court to capture the mouse. Calling for Pani works across devices. Swapping characters is solo-only.
+6. Opening the menu releases your controls while the match continues. The host can reopen the team lobby after a round, change roles and invite more people without exchanging codes again with connected friends. A CPU replaces a guest who leaves mid-match. Closing the host ends the room for everyone.
 
-If the connection fails, the host can open **Having trouble connecting?** and enter their own private IPv4 address from their device’s network settings before creating a fresh invite. This helps when the browser’s local names cannot be resolved. On the guest device, cancel the previous reply before pasting the new invite. Networks that isolate devices, block UDP or place players behind separate routers may prevent a direct connection. There is no external signaling, STUN or TURN service. Keep the host tab active to avoid browser suspension.
+![Burf Pani team lobby with player portraits and roles](docs/team-lobby.jpg)
+
+**Connection tips**
+
+Internet play uses public STUN services from Cloudflare and Google to discover network addresses when creating an invite or reply. Game data flows directly between players. Some router configurations, carrier networks and firewalls prevent direct connections even if STUN succeeds. The game has no TURN relay or matchmaking service. Try another network or use the same Wi-Fi. Keep the host tab active to avoid browser suspension.
+
+On a shared LAN, the host can open **Having trouble connecting?** and enter their own private IPv4 address before creating a fresh invite. This can help when the browser’s local device names cannot be resolved. On the guest device, cancel the previous reply before pasting the new invite.
 
 ## Architecture
 
-- `src/game.ts` is a pure TypeScript host. The local host advances at 60 ticks per second with a seeded generator. Movement, timers, rescue requests, shielding, pathfinding, collision and victory all run there. The roster takes an array of human IDs and fills every other slot with CPU logic.
+- `src/game.ts` is a pure TypeScript host. The local host advances at 60 ticks per second with a seeded generator. Movement, timers, rescue requests, shielding, pathfinding, collision and victory all run there. The roster takes human IDs and fills every other slot with CPU logic. Multiplayer passes the exact list of chasers to keep character IDs stable across role changes.
 - `Session` accepts world-space commands and exposes a serializable frame. Jump (Pani when frozen) and relay are one-shot inputs. A relay changes `localId` only in solo play. Read the current frame as a borrowed view, since the local host mutates its state in place. Serialize or clone at the point of transmission. A frame is suitable for display. Resuming the simulation on another host would also require internal AI and random state.
 - `src/main.ts` translates keyboard, mouse and touch into commands, drives the session and displays its state. `src/kids.ts`, `src/world.ts` and `src/art.ts` generate the models, lighting, level and effects. `src/facades.ts` draws the plaster, windows, roof tiles and laundry. `src/foliage.ts` builds folded leaves and shades bark and veins. `src/illustration.ts` handles pencil strokes, character contours, rim lighting and ice highlights. `src/ui.ts` contains icons and sound effects.
-- `src/peer.ts` exchanges one offer and answer per guest, including gathered ICE candidates. Each guest connects directly to the host on an ordered WebRTC data channel. `src/room.ts` handles private invites, seats and match lifecycle. There is no host migration or mid-round joining.
+- `src/peer.ts` exchanges one offer and answer per guest, including gathered ICE candidates. Each guest connects directly to the host on an ordered WebRTC data channel. `src/room.ts` handles private invites, seats and match lifecycle. `src/lobby.ts` checks team capacities and readiness. The host reconciles simultaneous role requests in arrival order. There is no host migration or mid-round joining.
 - `src/network.ts` runs the authoritative simulation on the host. The host binds incoming commands to the assigned seat, rejects stale rounds and expires idle inputs. Guests send input changes and heartbeats, then interpolate poses from snapshots sent at up to 30 Hz. The host sends results immediately.
 
 ## Verification
 
 - `npm test` checks the game rules, all 32 team sizes, the camera, code validation, guest input and snapshot handling.
-- After building, `npm run test:multiplayer` opens the standalone game in separate Chrome processes, pairs players through the UI, and checks a duel, rematch, CPU takeover, a three-player Pani rescue and room shutdown. It uses the host’s private IPv4 address when available. Set `AUTO_LAN=1` to test automatic discovery instead.
+- After building, `npm run test:multiplayer` opens the standalone game in separate Chrome processes, pairs players through the UI, and checks a duel, rematch, CPU takeover, a three-player Pani rescue and room shutdown. Set `LAN_ONLY=1` for a local test with the private IPv4 fallback, or `REQUIRE_STUN=1` to require a selected server-reflexive route. Set `GAME_URL` to test a live deployment.
 - With the dev server running, `node tests/teams-browser.mjs` checks the team controls, saved selections, the largest and smallest matches, and replay. Set `GAME_URL` to test the standalone file.
 - With the dev server running, `node tests/camera-browser.mjs` checks third-person visibility in nine camera positions. Add `--tour` to capture six first-person views of the buildings, street props and trees in the OS temporary directory.
 - `npm run balance` compares 40 seeded rounds each for CPU play and scripted chasing.

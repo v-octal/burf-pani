@@ -968,8 +968,7 @@ dialog button:hover {
   gap: 10px;
   margin: 12px 0;
 }
-#room button:not(#roomBack),
-#room select {
+#room button:not(#roomBack) {
   padding: 0 12px;
   font: 700 21px/1 Kalam;
   border: 2px solid var(--ink);
@@ -979,16 +978,11 @@ dialog button:hover {
   box-shadow: 2px 3px var(--ink);
   height: 45px;
 }
-#room button.yellow {
+#room button.yellow:not(#roomBack) {
   background: #ffe52e;
 }
 #roomMenu button {
   flex: 1;
-}
-#room select {
-  flex: 1;
-  min-width: 0;
-  font-size: 18px;
 }
 #room #roomBack {
   display: block;
@@ -1026,19 +1020,6 @@ dialog button:hover {
 #roomStatus:empty {
   display: none;
 }
-#roster {
-  border-block: 2px dashed #25319655;
-  padding: 10px 0;
-  margin: 14px 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
-  font-size: 15px;
-  text-align: left;
-}
-#roster b {
-  color: #06715b;
-}
 #lanOptions {
   font-size: 14px;
   margin: 16px 0;
@@ -1046,21 +1027,15 @@ dialog button:hover {
 #lanOptions summary {
   cursor: pointer;
 }
-#launch {
-  width: 85%;
-}
+
 @media (max-width: 420px) {
   #room {
     font-size: 15px;
     padding-inline: 23px 14px;
   }
-  #room button:not(#roomBack),
-  #room select {
+  #room button:not(#roomBack) {
     font-size: 17px;
     padding-inline: 6px;
-  }
-  #roster {
-    font-size: 13px;
   }
 }
 @media (max-height: 540px) {
@@ -1078,5 +1053,248 @@ dialog button:hover {
   }
   #room #roomBack {
     margin-top: 6px;
+  }
+}
+
+#connectionMode {
+  padding: 10px;
+  background: #e1f7f6;
+  border-block: 2px dashed #17479d60;
+}
+#connectionMode label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  gap: 8px;
+  cursor: pointer;
+}
+#internet {
+  accent-color: #095975;
+  width: 19px;
+  height: 19px;
+}
+#connectionMode small,
+#pickHint {
+  display: block;
+  font-size: 14px;
+}
+#room.teamLobby {
+  width: min(640px, 93vw);
+  padding-block: 18px 12px;
+}
+#room.teamLobby p {
+  margin: 6px 0;
+}
+#room.teamLobby #roomTitle {
+  text-decoration: underline;
+  text-decoration-color: #ffca23;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 4px;
+}
+#roster {
+  margin: 14px auto;
+  padding: 14px 5px;
+  border-block: 2px dashed #21478370;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 10px;
+}
+.member {
+  position: relative;
+  background: #fffdf2;
+  width: min(130px, 44%);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 3px #152458;
+  border-radius: 5px 3px 6px 3px;
+  padding: 5px;
+  rotate: -1.7deg;
+  line-height: 1.1;
+}
+.member:nth-child(even) {
+  rotate: 1.6deg;
+}
+.member.mine {
+  background: #fff49c;
+}
+.member canvas {
+  display: block;
+  width: 100%;
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+.member b {
+  font: 700 19px/1.15 Kalam;
+  display: block;
+}
+.member span {
+  font-size: 14px;
+}
+.member.chaser span {
+  color: #b31b2f;
+}
+.member.runner span {
+  color: #005c9c;
+}
+.member em {
+  font: 700 15px/1 Kalam;
+  position: absolute;
+  left: -6px;
+  top: 0;
+  background: #ffdc32;
+  padding: 5px 6px 2px;
+  rotate: -6deg;
+  box-shadow: 1px 2px #40270d44;
+}
+.member small {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 13px;
+  background: #e7e5e3;
+  padding: 4px;
+  border-radius: 3px;
+}
+.member small.checked {
+  color: white;
+  background: #06715b;
+}
+#room button:disabled {
+  opacity: 0.56;
+  box-shadow: none;
+  cursor: default;
+  transform: none;
+  translate: none;
+}
+#room #roles button {
+  min-width: 158px;
+}
+#room #roles span {
+  font: 900 14px 'Nunito Variable';
+}
+#room #pickRunner[aria-pressed='true'] {
+  color: white;
+  background: #115d99;
+}
+#room #pickChaser[aria-pressed='true'] {
+  color: white;
+  background: #bf2336;
+}
+#room #roles [aria-pressed='true']:disabled {
+  opacity: 1;
+}
+#room #invite {
+  border-style: dashed;
+  background: #ebf9ff;
+  box-shadow: none;
+  height: 39px;
+  font-size: 18px;
+}
+#inviteTools {
+  margin: 12px auto;
+}
+#lanOptions {
+  margin: 8px auto;
+}
+#room #roomBack {
+  margin-top: 4px;
+}
+#room #partyActions button.yellow {
+  min-width: min(46%, 230px);
+  font-family: 'Permanent Marker';
+}
+#roster.crowded {
+  max-height: 36dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#roster.crowded .member {
+  width: 22%;
+  rotate: 0;
+}
+#roster.crowded canvas {
+  height: 72px;
+  object-fit: cover;
+}
+@media (max-width: 600px), (max-height: 690px) {
+  #room.teamLobby {
+    padding-block: 12px;
+  }
+  #room #roles button {
+    min-width: 0;
+    gap: 5px;
+    font-size: 17px;
+    padding-inline: 7px;
+  }
+  #roles i {
+    width: 18px;
+  }
+  #room .pair {
+    gap: 8px;
+  }
+  #roster {
+    margin: 10px auto;
+    padding: 10px 3px;
+    gap: 12px 6px;
+  }
+  .member {
+    width: min(44%, 106px);
+  }
+  .member b {
+    font-size: 16px;
+  }
+  .member span,
+  .member small {
+    font-size: 12px;
+  }
+  .member canvas {
+    height: 80px;
+    object-fit: cover;
+  }
+  #roster.crowded .member {
+    width: 30%;
+  }
+  .member em {
+    font-size: 12px;
+  }
+}
+@media (max-height: 510px) {
+  #room.teamLobby {
+    width: min(825px, 94vw);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+    align-items: center;
+  }
+  #party {
+    display: contents;
+  }
+  #roster {
+    grid-row: 1 / span 8;
+    grid-column: 1;
+    margin: 0;
+    align-self: center;
+    max-height: 75dvh;
+    overflow: auto;
+  }
+  #room.teamLobby > *,
+  #roles,
+  #pickHint {
+    grid-column: 2;
+  }
+  #room.teamLobby p,
+  #room.teamLobby .pair,
+  #room.teamLobby #inviteTools {
+    margin: 4px auto;
+  }
+  #room.teamLobby button:not(#roomBack) {
+    height: 36px;
+    font-size: 16px;
+  }
+  #room.teamLobby #roomBack {
+    height: 26px;
+  }
+  #room.teamLobby #roomTitle {
+    font-size: 26px;
   }
 }

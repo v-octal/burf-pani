@@ -203,12 +203,18 @@ export function closestChaser(players: Player[], p: Point) {
   return players.filter((q) => q.chaser).reduce((best, q) => (dist(q, p) < dist(best, p) ? q : best))
 }
 
-export function initial(denner = 0, teams: TeamSizes = DEFAULT_TEAMS): Frame {
+export function initial(denner: number | number[] = 0, teams: TeamSizes = DEFAULT_TEAMS): Frame {
   if (!validTeams(teams)) throw new RangeError('Invalid team sizes')
   const total = teams.chasers + teams.runners
-  if (!Number.isInteger(denner) || denner < 0 || denner >= total) throw new RangeError('Invalid Denner seat')
-  // Seat zero keeps its chosen role. Fill the remaining chaser seats from the back.
-  const chasers = new Set([denner])
+  // Solo play selects a lead chaser. A lobby provides the exact set of
+  // chasers so changing roles never changes anyone's character or seat.
+  const seats = typeof denner === 'number' ? [denner] : denner
+  const chasers = new Set(seats)
+  if (
+    seats.some((id) => !Number.isInteger(id) || id < 0 || id >= total) ||
+    (typeof denner !== 'number' && (chasers.size !== teams.chasers || seats.length !== chasers.size))
+  )
+    throw new RangeError('Invalid Denner seat')
   for (let id = total - 1; chasers.size < teams.chasers; id--) chasers.add(id)
   return {
     tick: 0,
@@ -247,7 +253,7 @@ export class LocalHost implements Session {
   private inputs = new Map<number, Command>()
   private targets = new Map<number, number>()
   private seed: number
-  constructor(denner = 0, humans = [0], seed = 1234, teams: TeamSizes = DEFAULT_TEAMS) {
+  constructor(denner: number | number[] = 0, humans = [0], seed = 1234, teams: TeamSizes = DEFAULT_TEAMS) {
     this.controlled = humans[0] ?? 0
     this.state = initial(denner, teams)
     this.seed = seed

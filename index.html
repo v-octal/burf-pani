@@ -105,16 +105,24 @@
       <div id="room" hidden>
         <h1 id="roomTitle">Multiplayer</h1>
         <p id="roomInfo"></p>
+        <div id="connectionMode" hidden>
+          <label><input id="internet" type="checkbox" checked /> Internet play</label>
+          <small>Public STUN helps you connect across networks. Turn it off for LAN only.</small>
+        </div>
         <div id="roomMenu" class="pair">
           <button id="host" class="yellow">Host game</button>
           <button id="join">Join game</button>
         </div>
-        <div id="roster" hidden></div>
-        <div id="inviteTools" hidden>
-          <div class="pair">
-            <select id="seat" aria-label="Friend’s character"></select>
-            <button id="invite">Invite friend</button>
+        <div id="party" hidden>
+          <div id="roster" aria-label="Players" aria-live="polite"></div>
+          <div id="roles" class="pair" role="group" aria-label="Choose your role">
+            <button id="pickChaser"><i data-icon="ice"></i>Chaser <span></span></button>
+            <button id="pickRunner"><i data-icon="runner"></i>Runner <span></span></button>
           </div>
+          <small id="pickHint"></small>
+        </div>
+        <div id="inviteTools" hidden>
+          <button id="invite">＋ Invite friend</button>
           <details id="lanOptions">
             <summary>Having trouble connecting?</summary>
             <p>
@@ -152,7 +160,10 @@
         </div>
         <p id="roomStatus" role="status"></p>
         <button id="connect" class="yellow" hidden></button>
-        <button id="launch" class="yellow" hidden>Start match</button>
+        <div class="pair" id="partyActions" hidden>
+          <button id="readyUp" class="yellow">Ready up</button>
+          <button id="launch" class="yellow" hidden>Start match</button>
+        </div>
         <button id="roomBack">Back to lobby</button>
       </div>
     </dialog>

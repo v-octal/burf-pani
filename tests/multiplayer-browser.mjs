@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test'
 import { tmpdir, networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { validLAN } from '../src/peer.ts'
+import { validLAN, readCode, hasPublicRoute } from '../src/peer.ts'
 
 const url = process.env.GAME_URL ?? pathToFileURL(join(process.cwd(), 'dist/Burf-Pani.html')).href
 const ip = Object.values(networkInterfaces())
@@ -22,6 +22,11 @@ async function open(width, height) {
   })
   // Observe real outgoing frames without replacing the game or the transport.
   await page.addInitScript(() => {
+    const create = RTCPeerConnection.prototype.createDataChannel
+    RTCPeerConnection.prototype.createDataChannel = function (...args) {
+      window.latestPeer = this
+      return create.apply(this, args)
+    }
     const send = RTCDataChannel.prototype.send
     RTCDataChannel.prototype.send = function (data) {
       const p = JSON.parse(data)
@@ -36,35 +41,70 @@ async function open(width, height) {
 async function shot(page, name) {
   await page.screenshot({ path: join(tmpdir(), 'p2p-' + name + '.jpg'), quality: 90 })
 }
-async function exchange(h, g, friend = false, role = 'Riya · Chaser') {
+async function exchange(h, g, friend = false, role = 'Chaser') {
   if (!friend) {
     await h.tap('#multiplayer')
+    if (!process.env.LAN_ONLY) assert.ok(await h.isChecked('#internet'))
+    if (process.env.LAN_ONLY) await h.uncheck('#internet')
     await h.tap('#host')
-    if (ip && !process.env.AUTO_LAN) {
+    assert.ok(await h.isDisabled('#launch'))
+    await shot(h, 'host')
+    if (ip && process.env.LAN_ONLY) {
       if (!(await h.isVisible('#lan'))) await h.tap('#lanOptions summary')
       await h.fill('#lan', ip)
+      await h.tap('#lanOptions summary')
     }
   }
   await h.tap('#invite')
-  await h.waitForFunction(() => document.querySelector('#outCode').value.startsWith('BP1-invite.'))
+  await h.waitForFunction(() => document.querySelector('#outCode').value.startsWith('BP2-invite.'))
   const invite = await h.inputValue('#outCode')
   await g.tap('#multiplayer')
+  if (process.env.LAN_ONLY) await g.uncheck('#internet')
   await g.tap('#join')
   await g.fill('#inCode', 'bad code')
   await g.tap('#connect')
   assert.match(await g.textContent('#roomStatus'), /complete/)
   await g.fill('#inCode', invite)
   await g.tap('#connect')
-  await g.waitForFunction(() => document.querySelector('#outCode').value.startsWith('BP1-reply.'))
+  await g.waitForFunction(() => document.querySelector('#outCode').value.startsWith('BP2-reply.'))
   const reply = await g.inputValue('#outCode')
+  const routes = [
+    hasPublicRoute(readCode(invite, 'invite').sdp),
+    hasPublicRoute(readCode(reply, 'reply').sdp),
+  ]
+  console.log('Public STUN candidates on host and guest:', routes)
+  if (process.env.LAN_ONLY) assert.deepEqual(routes, [false, false])
+  if (process.env.REQUIRE_STUN) assert.ok(routes[0])
   await h.fill('#inCode', reply)
   await h.tap('#connect')
   await h.waitForSelector('#launch')
   await g.waitForSelector('#roster b')
+  const pair = await g.evaluate(async () => {
+    const stats = await window.latestPeer.getStats()
+    const connection = [...stats.values()].find((s) => s.type === 'transport')
+    const selected = stats.get(connection.selectedCandidatePairId)
+    return [
+      stats.get(selected.localCandidateId).candidateType,
+      stats.get(selected.remoteCandidateId).candidateType,
+    ]
+  })
+  console.log('Selected ICE route on guest:', pair)
+  if (process.env.REQUIRE_STUN) assert.ok(pair.includes('srflx'))
+
+  assert.equal(await g.textContent('.member.mine span'), 'Choosing…')
+  assert.ok(await g.isDisabled('#readyUp'))
+  assert.ok(await h.isDisabled('#launch'))
+  await g.tap('#pick' + role)
+  await g.waitForSelector('#pick' + role + '[aria-pressed=true]')
+  await g.tap('#readyUp')
+  await g.waitForSelector('.mine .checked')
+  await g.waitForSelector('[data-portrait]', { state: 'detached' })
   await shot(g, 'roster')
-  assert.ok((await g.textContent('#roster b')).includes(role))
 }
 async function launch(h, g) {
+  await h.tap('#readyUp')
+  await h.waitForSelector('#launch:enabled')
+  await shot(h, 'ready')
   await h.tap('#launch')
   await g.waitForSelector('#match')
   await h.waitForFunction(() => window.frame?.tick > 0)
@@ -107,12 +147,24 @@ try {
   assert.equal(await guest.isVisible('#resume'), false)
   console.log('Remote movement, jump, camera, menu and score passed')
   await host.tap('#resume')
+  await guest.waitForSelector('#party')
+  await host.tap('#pickRunner')
+  await guest.waitForSelector('#pickRunner:enabled')
+  await guest.tap('#pickRunner')
+  await host.waitForSelector('#pickChaser:enabled')
+  await host.tap('#pickChaser')
+  assert.ok(await host.isDisabled('#pickRunner'))
+  await guest.tap('#readyUp')
+  await guest.waitForSelector('.mine .checked')
+  await launch(host, guest)
   await guest.waitForSelector('#modal', { state: 'hidden' })
   await guest.waitForFunction(() => document.querySelector('#score span').textContent === '0 / 1')
+  assert.ok(await host.isVisible('#sprint'))
+  assert.ok(await guest.isHidden('#sprint'))
   await guest.tap('#pause')
   await guest.tap('#exit')
   await host.waitForFunction(() => document.querySelector('#notice').textContent.includes('CPU took over'))
-  await host.waitForSelector('#copy p')
+  await host.tap('#pause')
   await host.tap('#exit')
   console.log('Rematch and CPU handoff passed')
   await host.tap('#role button')
@@ -120,9 +172,13 @@ try {
   await host.tap('#runners button:last-of-type')
   await host.tap('#resume')
   const friend = await open(810, 510)
-  await exchange(host, guest, false, 'Riya · Runner')
-  await exchange(host, friend, true, 'Kabir · Runner')
+  await exchange(host, guest, false, 'Runner')
+  await exchange(host, friend, true, 'Runner')
   await guest.waitForFunction(() => document.querySelectorAll('#roster > *').length === 3)
+  await guest.tap('#readyUp')
+  await host.waitForFunction(() => document.querySelectorAll('.member .checked').length === 1)
+  assert.ok(await host.isDisabled('#launch'))
+  await guest.tap('#readyUp')
   await launch(host, guest)
   await friend.waitForSelector('#match')
   await guest.keyboard.down('d')

@@ -10,7 +10,7 @@ export class HostedMatch extends LocalHost {
   readonly round: number
   private publish: (frame: Frame) => void
   constructor(
-    lead: number,
+    lead: number | number[],
     teams: TeamSizes,
     guests: number[],
     round: number,
@@ -105,7 +105,13 @@ export class GuestMatch implements Session {
   private blend = 0
   private last = ''
   private elapsed = 0
-  constructor(id: number, lead: number, teams: TeamSizes, round: number, write: (packet: string) => void) {
+  constructor(
+    id: number,
+    lead: number | number[],
+    teams: TeamSizes,
+    round: number,
+    write: (packet: string) => void,
+  ) {
     this.localId = id
     this.round = round
     this.write = write

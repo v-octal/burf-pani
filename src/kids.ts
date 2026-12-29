@@ -324,7 +324,7 @@ function head(body: Parent, id: number) {
   }
   const ties: T.Group[] = []
   if (id === 0) {
-    const band = group(h, 0, 0.081, 0.034)
+    const band = group(h, 0, 0.174, 0.034)
     band.rotation.z = -0.068
     profile(
       band,

@@ -93,11 +93,11 @@ test('the last snapshot is sent immediately even between regular updates', () =>
 test('only matched data-only invitations and private LAN addresses are accepted', () => {
   const sdp = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1\r\n'
   const key = 'a'.repeat(24)
-  const code = 'BP1-reply.' + key + '.' + btoa(sdp)
+  const code = 'BP2-reply.' + key + '.' + btoa(sdp)
   assert.equal(readCode(' ' + code + '\n', 'reply', key).sdp, sdp)
   assert.throws(() => readCode(code, 'invite'))
   assert.throws(() => readCode(code, 'reply', 'b'.repeat(24)))
-  assert.throws(() => readCode('BP1-reply.' + key + '.' + btoa(sdp + 'm=audio 9'), 'reply'))
+  assert.throws(() => readCode('BP2-reply.' + key + '.' + btoa(sdp + 'm=audio 9'), 'reply'))
   assert.ok(validLAN('192.168.1.42'))
   for (const ip of ['203.0.113.12', '10.2.3.999', '192.168.1.1\r\n', 'example.com']) assert.ok(!validLAN(ip))
 })
