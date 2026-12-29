@@ -1298,3 +1298,48 @@ dialog button:hover {
     font-size: 26px;
   }
 }
+
+#outgoing {
+  border-block: 2px dashed #21478370;
+  padding: 14px 0;
+}
+#sendLabel {
+  font: 700 22px/1.2 Kalam;
+}
+#room #sendButtons {
+  flex-wrap: wrap;
+}
+#qr {
+  display: block;
+  margin: 12px auto 6px;
+  width: min(100%, 380px);
+  height: auto;
+  image-rendering: pixelated;
+  box-shadow: 0 1px 5px #261c1650;
+}
+#qr[hidden] + #scanHint {
+  display: none;
+}
+#manual {
+  font-size: 14px;
+  margin-top: 10px;
+}
+#manual summary {
+  cursor: pointer;
+}
+#manual[open] summary {
+  margin-bottom: 8px;
+}
+#room #roomStatus {
+  font-size: 14px;
+}
+#room #connect {
+  min-width: 56%;
+}
+@media (max-width: 380px) {
+  #room #sendButtons button {
+    height: 40px;
+    padding-inline: 6px;
+    font-size: 16px;
+  }
+}

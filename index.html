@@ -110,7 +110,7 @@
           <small>Public STUN helps you connect across networks. Turn it off for LAN only.</small>
         </div>
         <div id="roomMenu" class="pair">
-          <button id="host" class="yellow">Host game</button>
+          <button id="host" class="yellow">Create room</button>
           <button id="join">Join game</button>
         </div>
         <div id="party" hidden>
@@ -141,11 +141,28 @@
           </details>
         </div>
         <div id="outgoing" hidden>
-          <label for="outCode"></label>
-          <div class="pair">
-            <textarea id="outCode" rows="2" readonly spellcheck="false"></textarea
-            ><button id="copyCode">Copy</button>
+          <strong id="sendLabel"></strong>
+          <div class="pair" id="sendButtons">
+            <button class="yellow" id="copyLink">Copy link</button>
+            <button id="shareLink" hidden>Share</button>
+            <button id="toggleQR" aria-controls="qr" aria-expanded="false">Show QR</button>
           </div>
+          <canvas hidden id="qr" aria-label="Private game link QR code"></canvas>
+          <small id="scanHint"></small>
+          <details id="manual">
+            <summary>Show link or manual code</summary>
+            <textarea
+              id="outLink"
+              rows="2"
+              readonly
+              spellcheck="false"
+              aria-label="Private game link"
+            ></textarea>
+            <div class="pair">
+              <textarea id="outCode" rows="2" readonly spellcheck="false" aria-label="Manual code"></textarea>
+              <button id="copyCode">Copy code</button>
+            </div>
+          </details>
         </div>
         <div id="incoming" hidden>
           <label for="inCode"></label>

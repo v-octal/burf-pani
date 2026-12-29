@@ -864,6 +864,7 @@ async function boot() {
     requestAnimationFrame(render)
   }
   requestAnimationFrame(render)
+  room.handleLink()
 }
 hud()
 boot().catch((e) => {

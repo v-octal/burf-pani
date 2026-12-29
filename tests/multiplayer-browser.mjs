@@ -3,6 +3,7 @@ import { chromium } from '@playwright/test'
 import { tmpdir, networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import jsQR from 'jsqr'
 import { validLAN, readCode, hasPublicRoute } from '../src/peer.ts'
 
 const url = process.env.GAME_URL ?? pathToFileURL(join(process.cwd(), 'dist/Burf-Pani.html')).href
@@ -14,7 +15,8 @@ const errors = []
 async function open(width, height) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   browsers.push(browser)
-  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true })
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true })
+  const page = await context.newPage()
   page.setDefaultTimeout(15000)
   page.on('pageerror', (err) => {
     console.error(err)
@@ -34,12 +36,39 @@ async function open(width, height) {
       return send.call(this, data)
     }
   })
+  if (new URL(url).hostname === 'game.test') {
+    await page
+      .context()
+      .route('https://game.test/**', (r) =>
+        r.fulfill({ path: join(process.cwd(), 'dist/Burf-Pani.html'), contentType: 'text/html' }),
+      )
+  }
   await page.goto(url)
   await page.locator('#loading').waitFor({ state: 'hidden' })
   return page
 }
 async function shot(page, name) {
   await page.screenshot({ path: join(tmpdir(), 'p2p-' + name + '.jpg'), quality: 90 })
+}
+async function readQR(page) {
+  await page.tap('#toggleQR')
+  await page.waitForSelector('#qr')
+  const { width, pixels } = await page.locator('#qr').evaluate((canvas) => {
+    const width = canvas.width
+    const data = canvas.getContext('2d').getImageData(0, 0, width, width).data
+    let binary = ''
+    for (let i = 0; i < data.length; i += 4) binary += String.fromCharCode(data[i])
+    return { width, pixels: btoa(binary) }
+  })
+  const rgba = new Uint8ClampedArray(width * width * 4)
+  Buffer.from(pixels, 'base64').forEach((value, i) => {
+    rgba.fill(value, i * 4, i * 4 + 3)
+    rgba[i * 4 + 3] = 255
+  })
+  const qr = jsQR(rgba, width, width)
+  assert.ok(qr && qr.data === (await page.inputValue('#outLink')), 'QR should decode to the full game link')
+  await page.tap('#toggleQR')
+  return qr.data
 }
 async function exchange(h, g, friend = false, role = 'Chaser') {
   if (!friend) {
@@ -58,13 +87,26 @@ async function exchange(h, g, friend = false, role = 'Chaser') {
   await h.tap('#invite')
   await h.waitForFunction(() => document.querySelector('#outCode').value.startsWith('BP2-invite.'))
   const invite = await h.inputValue('#outCode')
-  await g.tap('#multiplayer')
-  if (process.env.LAN_ONLY) await g.uncheck('#internet')
-  await g.tap('#join')
-  await g.fill('#inCode', 'bad code')
-  await g.tap('#connect')
-  assert.match(await g.textContent('#roomStatus'), /complete/)
-  await g.fill('#inCode', invite)
+  const direct = role === 'Chaser' && url.startsWith('https:')
+  if (direct) {
+    const link = await readQR(h)
+    assert.equal(new URL(link).hash.startsWith(process.env.LAN_ONLY ? '#lan=' : '#join='), true)
+    await g.goto('about:blank')
+    await g.goto(link)
+    await g.waitForSelector('#connect')
+    assert.equal(new URL(g.url()).hash, '')
+    assert.equal(await g.isChecked('#internet'), !process.env.LAN_ONLY)
+    assert.equal(await g.evaluate(() => !!window.latestPeer), false)
+    await shot(g, 'join-link')
+  } else {
+    await g.tap('#multiplayer')
+    if (process.env.LAN_ONLY) await g.uncheck('#internet')
+    await g.tap('#join')
+    await g.fill('#inCode', 'bad code')
+    await g.tap('#connect')
+    assert.match(await g.textContent('#roomStatus'), /complete/)
+    await g.fill('#inCode', friend ? await h.inputValue('#outLink') : invite)
+  }
   await g.tap('#connect')
   await g.waitForFunction(() => document.querySelector('#outCode').value.startsWith('BP2-reply.'))
   const reply = await g.inputValue('#outCode')
@@ -75,7 +117,22 @@ async function exchange(h, g, friend = false, role = 'Chaser') {
   console.log('Public STUN candidates on host and guest:', routes)
   if (process.env.LAN_ONLY) assert.deepEqual(routes, [false, false])
   if (process.env.REQUIRE_STUN) assert.ok(routes[0])
-  await h.fill('#inCode', reply)
+  if (direct) {
+    const replyLink = await readQR(g)
+    const tab = await h.context().newPage()
+    await tab.goto(replyLink)
+    await tab.waitForFunction(
+      () => document.querySelector('#roomTitle').textContent === 'Reply delivered',
+      null,
+      { timeout: 15000 },
+    )
+    assert.equal(new URL(tab.url()).hash, '')
+    assert.ok(await h.isHidden('#launch'))
+    assert.equal(await h.textContent('#roomStatus'), 'Reply received')
+    await tab.close()
+    await h.bringToFront()
+    console.log('Invite and reply QR round trip, cross-tab delivery and host approval passed')
+  } else await h.fill('#inCode', friend ? await g.inputValue('#outLink') : reply)
   await h.tap('#connect')
   await h.waitForSelector('#launch')
   await g.waitForSelector('#roster b')

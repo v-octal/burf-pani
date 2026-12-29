@@ -43,14 +43,20 @@ The minimap rotates with the camera. Yellow is you, red marks other chasers, nav
 
 [Open the game](https://v-octal.github.io/burf-pani/) or use the standalone HTML file. Everyone needs the same build and a WebRTC-capable browser. The ordinary **Play** button starts solo play.
 
-1. The host chooses the team sizes in Settings. Each person opens **Multiplayer**. Leave **Internet play** checked to try connecting across networks. For local play without external services, turn it off on every device.
-2. The host selects **Host game → Invite friend** and privately sends the whole invite. The guest opens **Join game**, pastes the invite and selects **Create reply**. Keep both windows open.
-3. Send the reply back to the host. The host pastes it and selects **Connect**. Repeat with a fresh invite for each friend. The BP2 codes contain connection details, which can include public and local IP addresses. Old BP1 codes require a refresh and a fresh invite.
+1. The host chooses team sizes in Settings, then opens **Multiplayer → Create room → Invite friend**. Leave **Internet play** on to try connecting across networks. Turn it off on both devices for LAN-only connections.
+2. Keep the host tab open. Select **Copy link** or **Share** and send the invitation privately. Nearby players can scan **Show QR** with a phone camera. The guest opens the link, selects **Join**, sends their reply link back and keeps their game open.
+3. The host opens the reply link in the same browser and profile on the original device, then returns to the host tab and selects **Accept**. If the browser cannot pass the reply between tabs, paste the reply link directly into the host tab. Create a fresh invite for each friend.
 4. In the **Team lobby**, everyone chooses **Chaser** or **Runner**. The host starts with their previous selection. Tap a selected role to free it for a teammate. Each person selects **Ready up** or **Unready** to change their choice. The host can start when everyone is ready. The CPU fills all remaining places.
 5. Each person controls their own camera and character. A star by a name and a ring on the minimap mark other human players. Click the court to capture the mouse. Calling for Pani works across devices. Swapping characters is solo-only.
 6. Opening the menu releases your controls while the match continues. The host can reopen the team lobby after a round, change roles and invite more people without exchanging codes again with connected friends. A CPU replaces a guest who leaves mid-match. Closing the host ends the room for everyone.
 
 ![Burf Pani team lobby with player portraits and roles](docs/team-lobby.jpg)
+
+**Private invitations**
+
+Share links and QR codes only with trusted friends. They contain WebRTC connection details, including potential IP addresses. The game generates QR codes locally. The link data follows the `#` in the URL, so the hosting service does not receive it in the HTTP request. Keep the two original tabs open until you finish playing. If either side closes or refreshes their game, generate a new invite.
+
+For offline play, use **Show link or manual code → Copy code**. Guests paste the BP2 invite in **Multiplayer → Join game** and the host pastes the BP2 reply in the original tab. This also works with full links. The standalone file and localhost builds generate links to the public game, so opening those links needs internet access. Manual codes work without accessing the hosted game.
 
 **Connection tips**
 
@@ -63,13 +69,14 @@ On a shared LAN, the host can open **Having trouble connecting?** and enter thei
 - `src/game.ts` is a pure TypeScript host. The local host advances at 60 ticks per second with a seeded generator. Movement, timers, rescue requests, shielding, pathfinding, collision and victory all run there. The roster takes human IDs and fills every other slot with CPU logic. Multiplayer passes the exact list of chasers to keep character IDs stable across role changes.
 - `Session` accepts world-space commands and exposes a serializable frame. Jump (Pani when frozen) and relay are one-shot inputs. A relay changes `localId` only in solo play. Read the current frame as a borrowed view, since the local host mutates its state in place. Serialize or clone at the point of transmission. A frame is suitable for display. Resuming the simulation on another host would also require internal AI and random state.
 - `src/main.ts` translates keyboard, mouse and touch into commands, drives the session and displays its state. `src/kids.ts`, `src/world.ts` and `src/art.ts` generate the models, lighting, level and effects. `src/facades.ts` draws the plaster, windows, roof tiles and laundry. `src/foliage.ts` builds folded leaves and shades bark and veins. `src/illustration.ts` handles pencil strokes, character contours, rim lighting and ice highlights. `src/ui.ts` contains icons and sound effects.
+- `src/links.ts` packs WebRTC descriptions into compressed URL fragments. `src/share.ts` handles local QR generation, native sharing and clipboard fallback. Reply links use a temporary BroadcastChannel scoped to the invite key.
 - `src/peer.ts` exchanges one offer and answer per guest, including gathered ICE candidates. Each guest connects directly to the host on an ordered WebRTC data channel. `src/room.ts` handles private invites, seats and match lifecycle. `src/lobby.ts` checks team capacities and readiness. The host reconciles simultaneous role requests in arrival order. There is no host migration or mid-round joining.
 - `src/network.ts` runs the authoritative simulation on the host. The host binds incoming commands to the assigned seat, rejects stale rounds and expires idle inputs. Guests send input changes and heartbeats, then interpolate poses from snapshots sent at up to 30 Hz. The host sends results immediately.
 
 ## Verification
 
 - `npm test` checks the game rules, all 32 team sizes, the camera, code validation, guest input and snapshot handling.
-- After building, `npm run test:multiplayer` opens the standalone game in separate Chrome processes, pairs players through the UI, and checks a duel, rematch, CPU takeover, a three-player Pani rescue and room shutdown. Set `LAN_ONLY=1` for a local test with the private IPv4 fallback, or `REQUIRE_STUN=1` to require a selected server-reflexive route. Set `GAME_URL` to test a live deployment.
+- After building, `npm run test:multiplayer` opens the standalone game in separate Chrome processes, pairs players through the UI, and checks a duel, rematch, CPU takeover, a three-player Pani rescue and room shutdown. Set `LAN_ONLY=1` for a local test with the private IPv4 fallback, or `REQUIRE_STUN=1` to require a selected server-reflexive route. Set `GAME_URL` to test a live deployment. Set `GAME_URL=https://game.test/burf-pani/` to test the local build with simulated HTTPS hosting, including QR decoding and cross-tab reply delivery.
 - With the dev server running, `node tests/teams-browser.mjs` checks the team controls, saved selections, the largest and smallest matches, and replay. Set `GAME_URL` to test the standalone file.
 - With the dev server running, `node tests/camera-browser.mjs` checks third-person visibility in nine camera positions. Add `--tour` to capture six first-person views of the buildings, street props and trees in the OS temporary directory.
 - `npm run balance` compares 40 seeded rounds each for CPU play and scripted chasing.
@@ -78,4 +85,4 @@ On a shared LAN, the host can open **Having trouble connecting?** and enter thei
 
 ## Assets
 
-The court, animated characters, folded leaves, gliders and pencil textures are generated from code. Curved clothing, articulated limbs and ink shading carry the illustrated style into both camera views. The title and controls use high-resolution paper scraps drawn by `src/stationery.ts`. The illustrated lobby uses a separate lineup. Playing a round restores the obstacles to their matching collision positions. Three.js is distributed under MIT. Kalam, Permanent Marker and Nunito are bundled locally under the SIL Open Font License. The full notices ship in `public/licenses/`.
+The court, animated characters, folded leaves, gliders and pencil textures are generated from code. Curved clothing, articulated limbs and ink shading carry the illustrated style into both camera views. The title and controls use high-resolution paper scraps drawn by `src/stationery.ts`. The illustrated lobby uses a separate lineup. Playing a round restores the obstacles to their matching collision positions. Three.js, fflate and uqr are distributed under MIT. Kalam, Permanent Marker and Nunito are bundled locally under the SIL Open Font License. The full notices ship in `public/licenses/`.

@@ -11,6 +11,8 @@ import {
   type Member,
   type Choice,
 } from './lobby.ts'
+import { linkCode } from './links.ts'
+import { sharing } from './share.ts'
 import { $, unlock } from './ui.ts'
 
 export function setupRoom(
@@ -28,7 +30,8 @@ export function setupRoom(
   const internet = $<HTMLInputElement>('#internet')
   const lan = $<HTMLInputElement>('#lan')
   const incoming = $<HTMLTextAreaElement>('#inCode')
-  const outgoing = $<HTMLTextAreaElement>('#outCode')
+  const outgoing = sharing(message)
+  let replyTab: BroadcastChannel | undefined
   const guests = new Map<number, Peer>()
   let pending: Peer | undefined
   let host: Peer | undefined
@@ -45,6 +48,12 @@ export function setupRoom(
     status.classList.toggle('error', error)
     status.textContent = text
   }
+  function clearExchange() {
+    replyTab?.close()
+    replyTab = undefined
+    incoming.value = ''
+    outgoing.clear()
+  }
   function screen(title: string, text: string, action: string, ...sections: string[]) {
     room.classList.toggle('teamLobby', sections.includes('party'))
     $('#roomTitle').textContent = title
@@ -54,8 +63,7 @@ export function setupRoom(
     room.querySelectorAll<HTMLElement>(':scope > div, #connect').forEach((el) => {
       el.hidden = !sections.includes(el.id)
     })
-    incoming.value = outgoing.value = ''
-    $('#copyCode').textContent = 'Copy'
+    clearExchange()
     dialog.scrollTop = 0
   }
   function reset() {
@@ -69,7 +77,7 @@ export function setupRoom(
     match = undefined
     hosting = false
     guestId = round = 0
-    incoming.value = outgoing.value = ''
+    clearExchange()
     lan.value = ''
     $<HTMLDetailsElement>('#lanOptions').open = false
     room.hidden = true
@@ -82,7 +90,7 @@ export function setupRoom(
     dialog.setAttribute('aria-labelledby', 'roomTitle')
     screen(
       'Multiplayer',
-      'Play directly with friends. Share codes privately. They may contain your IP address.',
+      'Play directly with friends. Share invites privately. They may contain your IP address.',
       'Back to lobby',
       'roomMenu',
       'connectionMode',
@@ -198,42 +206,120 @@ export function setupRoom(
     lobby = { teams, members: [{ id: 0, role: lead === 0 ? 'chaser' : 'runner', ready: false }] }
     displayLobby()
   }
-  function joinScreen() {
+  function joinScreen(invite?: string) {
     screen(
       'Join game',
-      'Ask the host for a private invite. You’ll send a reply code back.',
+      invite
+        ? 'Tap Join, then send your reply to the host. Only join friends you trust. Your reply may include your IP address.'
+        : 'Paste the invite your friend sent you. You’ll share one reply with them.',
       'Back to lobby',
-      'incoming',
+      invite ? 'connectionMode' : 'incoming',
       'connect',
     )
-    $('#incoming label').textContent = 'Paste your invite'
-    incoming.placeholder = 'BP2-invite…'
-    $('#connect').textContent = 'Create reply'
+    incoming.value = invite ?? ''
+    $('#incoming label').textContent = 'Invite link or code'
+    incoming.placeholder = 'Paste invite here'
+    $('#connect').textContent = 'Join'
   }
-  $('#join').onclick = joinScreen
+  $('#join').onclick = () => joinScreen()
   function showCode(code: string) {
-    $('#outgoing label').textContent = hosting
-      ? '1. Send this invite to your friend'
-      : 'Send this reply back to the host'
-    outgoing.value = code
-    if (internet.checked) {
-      if (pending?.publicRoute) message('STUN found a public address.')
-      else if (hosting) message('No public address found via STUN. Local play may still work.', true)
-      else message('Send the reply to finish testing the connection.')
-    }
-    $('#copyCode').textContent = 'Copy'
+    $('#sendLabel').textContent = hosting ? '1. Invite one friend' : 'Send your reply to the host'
+    outgoing.show(code, internet.checked)
+    if (internet.checked && hosting && !pending?.publicRoute)
+      message('No public address found via STUN. Local play may still work.', true)
   }
-  outgoing.onclick = () => outgoing.select()
-  $('#copyCode').onclick = async () => {
-    const code = outgoing.value
-    outgoing.select()
+  // A reply often opens in a new tab. Match the original host tab by
+  // invite key. Only the host's explicit Accept action starts the handshake.
+  function channel(key: string) {
     try {
-      await navigator.clipboard.writeText(code)
-      if (code === outgoing.value) $('#copyCode').textContent = 'Copied!'
+      return new BroadcastChannel('burf-pani-reply-' + key)
     } catch {
-      if (code === outgoing.value) message('Copy the selected code with your device’s Copy command.')
+      return undefined
     }
   }
+  function receiveReply(code: string) {
+    if (!hosting || !pending || $('#incoming').hidden) return false
+    pending.checkReply(code)
+    incoming.value = code
+    $('#outgoing').hidden = true
+    $('#incoming').hidden = true
+    info.textContent = 'Your friend sent a reply. Accept to bring them into the team lobby.'
+    message('Reply received')
+    $('#connect').focus()
+    return true
+  }
+  function listenForReply(key: string) {
+    const tab = channel(key)
+    if (!tab) return
+    replyTab = tab
+    tab.onmessage = ({ data }) => {
+      if (typeof data !== 'string' || data.length >= 32000) return
+      try {
+        if (receiveReply(data)) tab.postMessage(true)
+      } catch {
+        /* ignore a mismatched tab */
+      }
+    }
+  }
+  function forwardReply(code: string, key: string) {
+    screen(
+      'Reply link',
+      'Paste this reply in the original host tab. Keep that tab open.',
+      'Back to lobby',
+      'outgoing',
+    )
+    $('#sendLabel').textContent = 'Your friend’s reply'
+    outgoing.show(code, internet.checked)
+    const tab = channel(key)
+    if (!tab) return
+    replyTab = tab
+    tab.onmessage = ({ data }) => {
+      if (data !== true || replyTab !== tab) return
+      screen(
+        'Reply delivered',
+        'Return to the original host tab and tap Accept. You can close this tab.',
+        'Back to lobby',
+      )
+    }
+    tab.postMessage(code)
+  }
+  function handleLink() {
+    const hash = location.hash
+    if (!/^#(join|lan|reply)=/.test(hash)) return
+    // Drop private data from the address bar and this history entry.
+    try {
+      history.replaceState(history.state, '', location.pathname + location.search)
+    } catch {
+      /* file URL */
+    }
+    if (match) return
+    const reply = hash.startsWith('#reply=')
+    if (hosting || host || pending) {
+      if (hosting && pending && reply) {
+        try {
+          receiveReply(linkCode(hash, 'reply'))
+        } catch {
+          message('This reply does not match the current invite.', true)
+        }
+      }
+      return
+    }
+    open()
+    if (!window.RTCPeerConnection) return
+    try {
+      const kind = reply ? 'reply' : 'invite'
+      const code = linkCode(hash, kind)
+      const { key } = readCode(code, kind)
+      if (reply) forwardReply(code, key)
+      else {
+        internet.checked = hash.startsWith('#join=')
+        joinScreen(code)
+      }
+    } catch {
+      message('This link is incomplete or damaged. Ask your friend to send it again.', true)
+    }
+  }
+  window.addEventListener('hashchange', handleLink)
   function cancelPending(error = '') {
     pending?.close()
     pending = undefined
@@ -263,16 +349,17 @@ export function setupRoom(
       if (pending !== peer) return
       screen(
         'Invite friend',
-        'Your friend picks a role after joining.',
+        'Keep this tab open. Your friend can open the link or scan the QR code.',
         'Cancel invite',
         'outgoing',
         'incoming',
         'connect',
       )
       showCode(code)
-      $('#incoming label').textContent = '2. Paste their reply'
-      incoming.placeholder = 'BP2-reply…'
-      $('#connect').textContent = 'Connect'
+      listenForReply(readCode(code, 'invite').key)
+      $('#incoming label').textContent = '2. Open their reply in this browser or paste it here'
+      incoming.placeholder = 'Paste reply link or code'
+      $('#connect').textContent = 'Accept'
       peer.onopen = () => {
         if (pending !== peer) return
         pending = undefined
@@ -301,8 +388,8 @@ export function setupRoom(
     }
   }
   async function connectGuest() {
-    const offer = readCode(incoming.value, 'invite')
-    const peer = new Peer(internet.checked)
+    const offer = readCode(linkCode(incoming.value, 'invite'), 'invite')
+    const peer = new Peer(internet.checked && !incoming.value.includes('#lan='))
     begin(peer)
     peer.onmessage = (packet) => {
       if (peer !== host && peer !== pending) return
@@ -353,7 +440,7 @@ export function setupRoom(
       if (pending !== peer) return
       screen(
         'Join game',
-        'Keep this window open. You’ll join as soon as the host connects.',
+        'Keep this tab open. You’ll enter the team lobby when the host accepts.',
         'Cancel',
         'outgoing',
       )
@@ -374,7 +461,7 @@ export function setupRoom(
       if (!hosting) await connectGuest()
       else if (pending) {
         const peer = pending
-        const answer = peer.checkReply(incoming.value)
+        const answer = peer.checkReply(linkCode(incoming.value, 'reply'))
         screen('Invite friend', 'Connecting to your friend…', 'Cancel')
         try {
           await peer.accept(answer)
@@ -414,5 +501,5 @@ export function setupRoom(
   window.addEventListener('pagehide', () => {
     if (match || !room.hidden) leave()
   })
-  return { reset, close, regroup, humans }
+  return { reset, close, regroup, humans, handleLink }
 }
