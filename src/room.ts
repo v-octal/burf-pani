@@ -1,5 +1,5 @@
 import { names, type Session, type TeamSizes } from './game.ts'
-import { HostedMatch, GuestMatch } from './network.ts'
+import { HostedMatch, GuestMatch, packState } from './network.ts'
 import { Peer, readCode, validLAN } from './peer.ts'
 import {
   choose,
@@ -198,7 +198,7 @@ export function setupRoom(
     if (match || pending) return
     if (hosting) {
       if (choose(lobby, 0, choice)) publishRoster()
-    } else host?.send(JSON.stringify({ ...choice, round }))
+    } else host?.send(JSON.stringify({ ...choice, round, fast: true }))
   }
   $('#host').onclick = () => {
     hosting = true
@@ -368,6 +368,8 @@ export function setupRoom(
         peer.onmessage = (packet) => {
           if (match instanceof HostedMatch) match.receive(id, packet)
           else if (packet.round === round && (packet.type === 'role' || packet.type === 'ready')) {
+            // Cached clients still understand the original ordered protocol.
+            peer.fast = packet.fast === true
             if (choose(lobby, id, packet)) publishRoster()
             else sendRoster(id, peer)
           }
@@ -428,9 +430,18 @@ export function setupRoom(
         canStart(lobby)
       ) {
         round = packet.round
-        match = new GuestMatch(guestId, chaserSeats(lobby), lobby.teams, round, (data) => peer.send(data))
+        peer.fast = packet.fast === true
+        match = new GuestMatch(
+          guestId,
+          chaserSeats(lobby),
+          lobby.teams,
+          round,
+          (data, transient) => peer.send(data, transient),
+          peer.fast,
+        )
         play(match)
       } else if (match instanceof GuestMatch) {
+        if (packet.type === 'motion') match.receiveMotion(packet)
         if (packet.type === 'state') match.receive(packet.round, packet.frame)
         if (packet.type === 'departed' && packet.id !== guestId) departure(packet.id)
       }
@@ -483,12 +494,14 @@ export function setupRoom(
   function launch() {
     if (!hosting || pending || match || !canStart(lobby)) return
     round++
-    match = new HostedMatch(chaserSeats(lobby), lobby.teams, [...guests.keys()], round, (frame) => {
-      if (!guests.size) return
-      const packet = JSON.stringify({ type: 'state', round, frame })
-      for (const peer of guests.values()) peer.send(packet, !frame.winner)
+    match = new HostedMatch(chaserSeats(lobby), lobby.teams, [...guests.keys()], round, (frame, ack) => {
+      let compact, full
+      for (const peer of guests.values()) {
+        if (peer.fast && !frame.winner) peer.send((compact ??= packState(round, frame, ack)), true)
+        else peer.send((full ??= JSON.stringify({ type: 'state', round, frame })), !frame.winner)
+      }
     })
-    for (const peer of guests.values()) peer.send(JSON.stringify({ type: 'start', round }))
+    for (const peer of guests.values()) peer.send(JSON.stringify({ type: 'start', round, fast: peer.fast }))
     play(match)
   }
   $('#launch').onclick = launch

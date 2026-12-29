@@ -17,30 +17,62 @@ async function open(width, height) {
   browsers.push(browser)
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true })
   const page = await context.newPage()
+  const cached = browsers.length === 1 ? process.env.CACHED_HOST : process.env.CACHED_GUEST
   page.setDefaultTimeout(15000)
   page.on('pageerror', (err) => {
     console.error(err)
     errors.push(err)
   })
   // Observe real outgoing frames without replacing the game or the transport.
-  await page.addInitScript(() => {
-    const create = RTCPeerConnection.prototype.createDataChannel
-    RTCPeerConnection.prototype.createDataChannel = function (...args) {
-      window.latestPeer = this
-      return create.apply(this, args)
-    }
-    const send = RTCDataChannel.prototype.send
-    RTCDataChannel.prototype.send = function (data) {
-      const p = JSON.parse(data)
-      if (p.type === 'state') window.frame = p.frame
-      return send.call(this, data)
-    }
-  })
+  await page.addInitScript(
+    (delay) => {
+      const create = RTCPeerConnection.prototype.createDataChannel
+      RTCPeerConnection.prototype.createDataChannel = function (...args) {
+        window.latestPeer = this
+        return create.apply(this, args)
+      }
+      const send = RTCDataChannel.prototype.send
+      RTCDataChannel.prototype.send = function (data) {
+        const p = JSON.parse(data)
+        if (p.type === 'state') window.frame = p.frame
+        if (p.type === 'motion') {
+          window.frame = {
+            tick: p.tick,
+            players: p.players.map((row) => ({
+              x: row[0] / 1000,
+              y: row[1] / 1000,
+              z: row[2] / 1000,
+              call: row[8] / 1000,
+              thaw: row[9] / 1000,
+              saves: row[11],
+            })),
+          }
+          window.fastMotion = !this.ordered && this.maxRetransmits === 0
+        }
+        if (window.stall && this.label === 'motion') return
+        if (delay && this.label === 'motion') {
+          // Drop one in ten updates and delay every fourth long enough to
+          // arrive after its successor. Keep the real WebRTC connection.
+          const n = (window.sentMotion = (window.sentMotion ?? 0) + 1)
+          if (n % 10)
+            setTimeout(
+              () => {
+                if (this.readyState === 'open') send.call(this, data)
+              },
+              delay + (n % 4 ? 0 : 65),
+            )
+          return
+        }
+        return send.call(this, data)
+      }
+    },
+    Number(process.env.MOTION_DELAY_MS ?? 0),
+  )
   if (new URL(url).hostname === 'game.test') {
     await page
       .context()
       .route('https://game.test/**', (r) =>
-        r.fulfill({ path: join(process.cwd(), 'dist/Burf-Pani.html'), contentType: 'text/html' }),
+        r.fulfill({ path: cached || join(process.cwd(), 'dist/Burf-Pani.html'), contentType: 'text/html' }),
       )
   }
   await page.goto(url)
@@ -165,7 +197,13 @@ async function launch(h, g) {
   await h.tap('#launch')
   await g.waitForSelector('#match')
   await h.waitForFunction(() => window.frame?.tick > 0)
-  console.log('Connected')
+  if (process.env.CACHED_HOST || process.env.CACHED_GUEST) {
+    assert.equal(await h.evaluate(() => window.fastMotion), undefined)
+    console.log('Connected via legacy channel')
+  } else {
+    await h.waitForFunction(() => window.fastMotion === true)
+    console.log('Connected via unordered motion channel')
+  }
 }
 try {
   const host = await open(1000, 640)
@@ -190,6 +228,20 @@ try {
   assert.equal(await guest.textContent('#pov span'), '1st Person')
   assert.equal(await host.textContent('#pov span'), '3rd Person')
   await host.tap('#pause')
+  if (!process.env.CACHED_HOST && !process.env.CACHED_GUEST) {
+    await guest.tap('#pause')
+    await guest.waitForFunction(() => document.querySelector('#connection')?.textContent.includes(' ms'))
+    await host.evaluate(() => {
+      window.stall = true
+    })
+    await guest.waitForSelector('#time[data-waiting]')
+    await host.evaluate(() => {
+      window.stall = false
+    })
+    await guest.waitForSelector('#time:not([data-waiting])')
+    await guest.tap('#resume')
+    console.log('Guest detected a host stall and recovered')
+  }
   await guest.tap('#jump')
   await host.waitForFunction(() => window.frame.players[1].y > 0)
   await guest.keyboard.down('d')

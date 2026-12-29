@@ -243,6 +243,38 @@ export function initial(denner: number | number[] = 0, teams: TeamSizes = DEFAUL
     })),
   }
 }
+// Shared by the host and the guest predicting its own movement. Tags,
+// rescues, calls and scores are resolved exclusively in LocalHost.step.
+export function movePlayer(p: Player, c: Command, user = true) {
+  if (p.frozen) return
+  const length = Math.hypot(c.x, c.z)
+  p.shield = Math.max(0, p.shield - STEP)
+  const vault = c.jump ? planVault(p, c.x, c.z) : null
+  if (vault && p.energy >= vault.cost) {
+    p.vault = vault
+    const sign = Math.sign(vault.to - vault.from)
+    p.yaw = vault.axis === 'z' ? (sign > 0 ? Math.PI : 0) : (-sign * Math.PI) / 2
+    p.energy -= vault.cost
+  }
+  if (p.vault) {
+    cross(p, p.vault)
+    return
+  }
+  if (length > 0.01) p.yaw = Math.atan2(-c.x, -c.z)
+  const pushing = p.chaser && c.sprint && length > 0.1
+  const fast = pushing && p.energy > 0
+  // Keep CPU sprint habits independent of the player's Shift reserve.
+  const drain = user ? 1 / SPRINT_SECONDS : 0.34
+  p.energy = clamp(p.energy + STEP * (pushing ? -drain : 0.165), 0, 1)
+  if (p.energy < 1e-8) p.energy = 0
+  if (c.jump && p.y === 0) p.vy = 6
+  p.vy -= STEP * 17
+  p.y = Math.max(0, p.y + p.vy * STEP)
+  if (!p.y) p.vy = 0
+  const speed = (p.chaser ? (user ? 5.55 : 5.52) : user ? 5.2 : 4.72) * (fast ? 1.44 : 1)
+  p.moving = Math.min(1, length) * speed
+  move(p, -Math.sin(p.yaw) * p.moving * STEP, -Math.cos(p.yaw) * p.moving * STEP)
+}
 const idle = { x: 0, z: 0, sprint: false, jump: false }
 export class LocalHost implements Session {
   private controlled: number
@@ -426,33 +458,7 @@ export class LocalHost implements Session {
       if (!user && (!this.commands.has(p.id) || (f.tick + p.id) % 10 === 0))
         this.commands.set(p.id, this.bot(p))
       const c = user ?? this.commands.get(p.id)!
-      const length = Math.hypot(c.x, c.z)
-      p.shield = Math.max(0, p.shield - STEP)
-      const vault = c.jump ? planVault(p, c.x, c.z) : null
-      if (vault && p.energy >= vault.cost) {
-        p.vault = vault
-        const sign = Math.sign(vault.to - vault.from)
-        p.yaw = vault.axis === 'z' ? (sign > 0 ? Math.PI : 0) : (-sign * Math.PI) / 2
-        p.energy -= vault.cost
-      }
-      if (p.vault) {
-        cross(p, p.vault)
-        continue
-      }
-      if (length > 0.01) p.yaw = Math.atan2(-c.x, -c.z)
-      const pushing = p.chaser && c.sprint && length > 0.1
-      const fast = pushing && p.energy > 0
-      // Keep CPU sprint habits independent of the player's Shift reserve.
-      const drain = user ? 1 / SPRINT_SECONDS : 0.34
-      p.energy = clamp(p.energy + STEP * (pushing ? -drain : 0.165), 0, 1)
-      if (p.energy < 1e-8) p.energy = 0
-      if (c.jump && p.y === 0) p.vy = 6
-      p.vy -= STEP * 17
-      p.y = Math.max(0, p.y + p.vy * STEP)
-      if (!p.y) p.vy = 0
-      const speed = (p.chaser ? (user ? 5.55 : 5.52) : user ? 5.2 : 4.72) * (fast ? 1.44 : 1)
-      p.moving = Math.min(1, length) * speed
-      move(p, -Math.sin(p.yaw) * p.moving * STEP, -Math.cos(p.yaw) * p.moving * STEP)
+      movePlayer(p, c, !!user)
     }
     // Resolve every tag first. A runner caught on the same tick as a
     // rescue cannot save a teammate just because their roster ID is higher.

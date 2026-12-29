@@ -206,6 +206,8 @@ let lastOnline = 0
 function begin(next: Session) {
   session = next
   lastOnline = performance.now()
+  if (session instanceof HostedMatch) hostTimer = window.setInterval(keepHostRunning, 16)
+  $('#time').removeAttribute('data-waiting')
   unlock()
   modal.close()
   keys.clear()
@@ -291,6 +293,7 @@ function pause() {
       '<p><b>The clock keeps running.</b> You’re ' +
         names[session.localId] +
         '. Stars mark other human players.</p>' +
+        (session instanceof GuestMatch ? '<p id="connection"></p>' : '') +
         instructions(),
       'Resume',
       true,
@@ -320,6 +323,7 @@ function leave() {
   returnToLobby()
 }
 function returnToLobby() {
+  clearInterval(hostTimer)
   mode = 'lobby'
   unlockPointer()
   session = new LocalHost()
@@ -328,6 +332,7 @@ function returnToLobby() {
   hud()
 }
 function finish(f: Frame) {
+  clearInterval(hostTimer)
   mode = 'end'
   unlockPointer()
   const runner = !f.players[session.localId].chaser
@@ -500,7 +505,19 @@ function advance(dt: number) {
   const { tick, left } = frame
   session.advance(dt)
   const f = session.read()
-  if (session instanceof GuestMatch) taps.clear()
+  if (session instanceof GuestMatch) {
+    taps.clear()
+    $('#time').toggleAttribute('data-waiting', session.stalled)
+    if (mode === 'paused') {
+      const connection = document.querySelector('#connection')
+      if (connection)
+        connection.textContent = session.stalled
+          ? 'Waiting for host…'
+          : session.responseMs
+            ? 'Host response · ' + Math.round(session.responseMs / 10) * 10 + ' ms'
+            : 'Connected to host'
+    }
+  }
   if (f.tick === tick) return
   taps.clear()
   const me = f.players[session.localId]
@@ -708,14 +725,10 @@ function updateOnline() {
   lastOnline = ms
   advance(elapsed)
 }
-window.setInterval(() => {
-  if (
-    (mode === 'playing' || mode === 'paused') &&
-    session instanceof HostedMatch &&
-    performance.now() - lastOnline > 160
-  )
-    updateOnline()
-}, 100)
+let hostTimer = 0
+function keepHostRunning() {
+  if (performance.now() - lastOnline > 32) updateOnline()
+}
 async function boot() {
   await stationery()
   const cutaway = courtyard(scene)

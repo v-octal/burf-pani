@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HostedMatch, GuestMatch } from '../src/network.ts'
+import { HostedMatch, GuestMatch, packState } from '../src/network.ts'
 import { initial, STEP } from '../src/game.ts'
 import { readCode, validLAN } from '../src/peer.ts'
 
@@ -57,9 +57,9 @@ test('guest disconnect gives control to CPU and leaves the human host in place',
   host.release(2)
   assert.equal(host.read().players[2].call, 4)
 })
-test('guest sends commands with no seat or relay and renders only fresh matching frames', () => {
+test('legacy guest sends commands with no seat or relay and renders only fresh matching frames', () => {
   const sent = []
-  const guest = new GuestMatch(1, 0, teams, 2, (data) => sent.push(JSON.parse(data)))
+  const guest = new GuestMatch(1, 0, teams, 2, (data) => sent.push(JSON.parse(data)), false)
   guest.send(2, { ...input, relay: true })
   guest.send(2, input)
   assert.deepEqual(sent, [input])
@@ -100,4 +100,123 @@ test('only matched data-only invitations and private LAN addresses are accepted'
   assert.throws(() => readCode('BP2-reply.' + key + '.' + btoa(sdp + 'm=audio 9'), 'reply'))
   assert.ok(validLAN('192.168.1.42'))
   for (const ip of ['203.0.113.12', '10.2.3.999', '192.168.1.1\r\n', 'example.com']) assert.ok(!validLAN(ip))
+})
+
+test('guest moves on the first local tick and converges after 200 ms round trip, loss and reordering', () => {
+  const seven = { chasers: 1, runners: 6 }
+  const queue = new Map()
+  let tick = 0
+  function schedule(seq, deliver) {
+    if (seq % 10 === 0) return
+    const due = tick + 6 + (seq % 4 ? 0 : 4)
+    if (!queue.has(due)) queue.set(due, [])
+    queue.get(due).push(deliver)
+  }
+  let upstream = 0,
+    downstream = 0,
+    compact = 0,
+    full = 0
+  const guest = new GuestMatch(1, 0, seven, 2, (packet) => {
+    schedule(++upstream, () => host.receive(1, JSON.parse(packet)))
+  })
+  const host = new HostedMatch(0, seven, [1], 2, (frame, ack) => {
+    const data = packState(2, frame, ack)
+    compact += data.length
+    full += JSON.stringify({ type: 'state', round: 2, frame }).length
+    schedule(++downstream, () => guest.receiveMotion(JSON.parse(data)))
+  })
+  let previous = guest.read().players[1].x
+  for (; tick < 180; tick++) {
+    for (const deliver of queue.get(tick) ?? []) deliver()
+    guest.send(1, { ...input, x: tick >= 24 && tick < 75 ? 1 : 0 })
+    guest.advance(STEP)
+    host.advance(STEP)
+    const x = guest.read().players[1].x
+    if (tick === 24) {
+      assert.ok(x > previous)
+      assert.equal(host.read().players[1].x, -3.65)
+    }
+    if (tick >= 24 && tick < 75) assert.ok(x > previous && x - previous < 0.2)
+    previous = x
+  }
+  assert.ok(compact < full * 0.35)
+  assert.ok(guest.responseMs >= 180)
+  assert.ok(Math.abs(host.read().players[1].x - previous) < 0.001)
+  assert.ok(!guest.stalled)
+})
+
+test('predicted jump survives a short tap, duplicate delivery and a reordered stop', () => {
+  const packets = []
+  const guest = new GuestMatch(1, 0, teams, 2, (data, transient) =>
+    packets.push([JSON.parse(data), transient]),
+  )
+  guest.send(1, { ...input, jump: true })
+  guest.advance(STEP / 2)
+  guest.send(1, { ...input, x: 0 })
+  guest.advance(STEP / 2)
+  assert.ok(guest.read().players[1].y > 0)
+  guest.advance(STEP)
+  assert.deepEqual(
+    packets.map(([, fast]) => fast),
+    [true, false, true],
+  )
+  const host = game()
+  host.receive(1, packets[2][0])
+  host.receive(1, packets[0][0])
+  host.advance(STEP)
+  const p = host.read().players[1],
+    x = p.x
+  assert.ok(p.y > 0)
+  host.advance(0.73)
+  host.receive(1, packets[1][0])
+  host.advance(STEP)
+  assert.equal(p.x, x)
+  assert.equal(p.y, 0)
+})
+
+test('guest predicts vault collisions, never predicts a rescue and accepts authoritative freezes and scores', () => {
+  const guest = new GuestMatch(1, 0, teams, 2, () => {})
+  const frame = initial(0, teams)
+  const p = frame.players[1]
+  p.z = 1
+  frame.tick = 2
+  guest.receiveMotion(JSON.parse(packState(2, frame, [])))
+  guest.send(1, { ...input, x: 0, z: -1, jump: true })
+  guest.advance(STEP)
+  assert.equal(guest.read().players[1].vault.kind, 'bench')
+  assert.equal(p.vault, null)
+  Object.assign(p, { x: -3.3, z: 1.2, frozen: true, thaw: 0.95 })
+  frame.tick = 4
+  guest.receiveMotion(JSON.parse(packState(2, frame, [null, [1, 0]])))
+  guest.advance(STEP * 5)
+  assert.equal(guest.read().players[1].z, 1.2)
+  assert.equal(guest.read().players[1].vault, null)
+  assert.ok(guest.read().players[1].frozen)
+  guest.advance(1)
+  assert.ok(guest.stalled)
+  frame.tick = 8
+  frame.winner = 'Denner'
+  frame.players[2].frozen = true
+  guest.receive(2, frame)
+  guest.receiveMotion(JSON.parse(packState(2, { ...frame, tick: 10 }, [])))
+  guest.advance(STEP)
+  assert.equal(guest.read().winner, 'Denner')
+  assert.equal(guest.read().tick, 8)
+})
+
+test('compact updates reject corrupt data, stale rounds and invalid acknowledgements', () => {
+  const guest = new GuestMatch(1, 0, teams, 2, () => {})
+  const packet = JSON.parse(packState(2, { ...initial(0, teams), tick: 2 }, []))
+  const badVault = structuredClone(packet)
+  badVault.players[1][14] = { tick: 0, duration: 1, axis: 'id' }
+  for (const wrong of [
+    badVault,
+    { ...packet, round: 3 },
+    { ...packet, players: [1, 2, 3] },
+    { ...packet, ack: [null, [40, 0]] },
+  ]) {
+    guest.receiveMotion(wrong)
+    guest.advance(STEP)
+    assert.equal(guest.read().tick, 0)
+  }
 })

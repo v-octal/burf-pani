@@ -42,6 +42,8 @@ export function readCode(raw: string, kind: 'invite' | 'reply', expected?: strin
 export class Peer {
   private pc: RTCPeerConnection
   private channel: RTCDataChannel
+  private motion: RTCDataChannel
+  fast = false
   publicRoute = false
   private timer = 0
   private closed = false
@@ -54,6 +56,14 @@ export class Peer {
   constructor(internet: boolean) {
     this.pc = new RTCPeerConnection({ iceServers: internet ? publicSTUN : [] })
     this.channel = this.pc.createDataChannel('burf-pani', { negotiated: true, id: 0 })
+    // New positions supersede old ones. A lost update must never hold
+    // the next position behind a retransmission.
+    this.motion = this.pc.createDataChannel('motion', {
+      negotiated: true,
+      id: 1,
+      ordered: false,
+      maxRetransmits: 0,
+    })
     const fail = () => {
       if (this.closed) return
       this.close()
@@ -74,7 +84,7 @@ export class Peer {
       clearTimeout(this.timer)
       if (this.pc.iceConnectionState === 'disconnected') this.timer = window.setTimeout(fail, 8000)
     }
-    this.channel.onmessage = ({ data }) => {
+    this.motion.onmessage = this.channel.onmessage = ({ data }: MessageEvent) => {
       if (this.closed || typeof data !== 'string' || data.length > 24000) return
       let packet
       try {
@@ -138,13 +148,15 @@ export class Peer {
     return readCode(raw, 'reply', this.key)
   }
   send(packet: string, snapshot = false) {
-    if (this.channel.readyState !== 'open' || (snapshot && this.channel.bufferedAmount > 16384)) return
-    this.channel.send(packet)
+    const channel = snapshot && this.fast && this.motion.readyState === 'open' ? this.motion : this.channel
+    if (channel.readyState !== 'open' || (snapshot && channel.bufferedAmount > 2048)) return
+    channel.send(packet)
   }
   close() {
     this.closed = true
     clearTimeout(this.timer)
     this.send('{"type":"leave"}')
+    this.motion.close()
     this.channel.close()
     this.pc.close()
   }
