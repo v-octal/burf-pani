@@ -233,6 +233,7 @@ function begin(next: Session) {
   lastOnline = performance.now()
   if (session instanceof HostedMatch) hostTimer = window.setInterval(keepHostRunning, 16)
   $('#time').removeAttribute('data-waiting')
+  $('#time').classList.toggle('online', room.isOnline())
   unlock()
   modal.close()
   keys.clear()
@@ -330,7 +331,7 @@ $('#pause').onclick = pause
 function resume() {
   modal.close()
   if (mode === 'end') {
-    if (session instanceof HostedMatch) room.regroup()
+    if (room.isOwner()) room.regroup()
     else if (!multiplayer()) start()
   } else if (mode === 'paused') {
     mode = 'playing'
@@ -390,11 +391,14 @@ function finish(f: Frame) {
       ' / ' +
       f.teams.runners +
       '</p>',
-    session instanceof HostedMatch ? 'Team lobby' : 'Play again',
+    room.isOwner() ? 'Team lobby' : 'Play again',
   )
-  if (session instanceof GuestMatch) {
+  if (session instanceof GuestMatch && !room.isOwner()) {
     $('#resume').hidden = true
-    $('#copy').insertAdjacentHTML('beforeend', '<p>Waiting for the host to reopen the team lobby…</p>')
+    $('#copy').insertAdjacentHTML(
+      'beforeend',
+      '<p id="waitForOwner">Waiting for the host to reopen the team lobby…</p>',
+    )
   }
   effect(400, win ? 1300 : 80, 0.6)
 }
@@ -538,9 +542,11 @@ function advance(dt: number) {
       const connection = document.querySelector('#connection')
       if (connection)
         connection.textContent = session.stalled
-          ? 'Waiting for host…'
+          ? room.isOnline()
+            ? 'Waiting for server…'
+            : 'Waiting for host…'
           : session.responseMs
-            ? 'Host response · ' +
+            ? (room.isOnline() ? 'Server response · ' : 'Host response · ') +
               Math.round(session.responseMs / 10) * 10 +
               ' ms · ' +
               session.updatesPerSecond +

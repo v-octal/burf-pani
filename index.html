@@ -113,6 +113,22 @@
       <div id="room" hidden>
         <h1 id="roomTitle">Multiplayer</h1>
         <p id="roomInfo"></p>
+        <div id="onlineMenu" hidden>
+          <button class="yellow" id="createOnline">Create online room</button>
+          <label for="roomCode">Have a room code?</label>
+          <div class="pair">
+            <input
+              id="roomCode"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              maxlength="6"
+              placeholder="ABC234"
+            />
+            <button id="joinOnline">Join room</button>
+          </div>
+          <button id="direct">Direct play · P2P</button>
+        </div>
         <div id="connectionMode" hidden>
           <label><input id="internet" type="checkbox" checked /> Internet play</label>
           <small>Public STUN helps you connect across networks. Turn it off for LAN only.</small>
@@ -122,6 +138,10 @@
           <button id="join">Join game</button>
         </div>
         <div id="party" hidden>
+          <div id="onlineInvite" hidden>
+            <span>Room code</span><strong id="codeText"></strong>
+            <button id="copyRoom">Copy link</button>
+          </div>
           <div id="roster" aria-label="Players" aria-live="polite"></div>
           <div id="roles" class="pair" role="group" aria-label="Choose your role">
             <button id="pickChaser"><i data-icon="ice"></i>Chaser <span></span></button>

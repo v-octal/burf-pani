@@ -268,3 +268,41 @@ test('remote extrapolation stops during an outage and never crosses a bench', ()
   assert.ok(guest.read().players[2].z >= 0.294)
   assert.equal(guest.read().tick, 2)
 })
+
+test('server owns all seats, accepts input from the creator and can replace them with a bot', () => {
+  const host = new HostedMatch([0], teams, [1], 1, () => {}, true)
+  assert.equal(host.localId, -1)
+  const [creator, guest] = host.read().players
+  host.receive(0, { ...input, round: 1, seq: 1, id: 1 })
+  host.advance(STEP * 3)
+  assert.ok(creator.x > 0)
+  assert.equal(guest.x, -3.65)
+  host.release(0)
+  const prev = creator.z
+  host.advance(STEP * 10)
+  assert.notEqual(creator.z, prev)
+  assert.equal(guest.x, -3.65)
+})
+
+test('direct hosts still reject network commands targeting seat zero', () => {
+  const host = game()
+  host.receive(0, input)
+  host.advance(STEP * 3)
+  assert.equal(host.read().players[0].x, 0)
+})
+
+test('online rooms throttle small analog changes, send stops immediately and send jumps once', () => {
+  const packets = []
+  const guest = new GuestMatch(0, 0, teams, 1, (raw) => packets.push(JSON.parse(raw)), 'websocket')
+  for (let i = 0; i < 60; i++) {
+    guest.send(0, { x: Math.cos(i / 60), z: Math.sin(i / 60), sprint: false, jump: false })
+    guest.advance(STEP)
+  }
+  assert.equal(packets.length, 20)
+  guest.send(0, { x: 0, z: 0, sprint: false, jump: false })
+  guest.advance(STEP)
+  assert.equal(packets.at(-1).seq, 61)
+  guest.send(0, { x: 0, z: 0, sprint: false, jump: true })
+  guest.advance(STEP)
+  assert.equal(packets.filter((p) => p.jump).length, 1)
+})

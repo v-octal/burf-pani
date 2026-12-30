@@ -5,3 +5,7 @@ playwright-report/
 .DS_Store
 .env
 .env.*
+
+.wrangler/
+.dev.vars
+.dev.vars.*

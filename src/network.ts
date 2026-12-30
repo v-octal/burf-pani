@@ -27,13 +27,30 @@ export class HostedMatch extends LocalHost {
   private lastSent = 0
   readonly round: number
   private publish: Publish
-  constructor(lead: number | number[], teams: TeamSizes, guests: number[], round: number, publish: Publish) {
+  constructor(
+    lead: number | number[],
+    teams: TeamSizes,
+    guests: number[],
+    round: number,
+    publish: Publish,
+    dedicated = false,
+  ) {
     super(lead, [0, ...guests], Math.floor(Math.random() * 2 ** 32), teams)
+    // On a dedicated server every seat, including zero, is remote.
+    if (dedicated) this.controlled = -1
     this.round = round
     this.publish = publish
   }
   receive(id: number, packet: unknown) {
-    if (!id || !packet || typeof packet !== 'object') return
+    if (
+      !Number.isInteger(id) ||
+      id < 0 ||
+      id === this.localId ||
+      !this.read().players[id] ||
+      !packet ||
+      typeof packet !== 'object'
+    )
+      return
     const { round, x, z, sprint, jump, seq } = packet as Command & { round: number; seq?: number }
     if (
       round !== this.round ||
@@ -162,6 +179,7 @@ export class GuestMatch implements Session {
   private inputOffset?: number
 
   private fast: boolean
+  private reliable: boolean
   private input: Command = idle
   private last: Command = idle
   private action?: Command
@@ -191,12 +209,13 @@ export class GuestMatch implements Session {
     teams: TeamSizes,
     round: number,
     write: (packet: string, transient: boolean) => void,
-    fast = true,
+    fast: boolean | 'websocket' = true,
   ) {
     this.localId = id
     this.round = round
     this.write = write
-    this.fast = fast
+    this.fast = !!fast
+    this.reliable = fast === 'websocket'
     this.current = this.target = initial(lead, teams)
     this.predicted = { ...this.current.players[id] }
     this.samples.push(this.target)
@@ -210,15 +229,22 @@ export class GuestMatch implements Session {
   private transmit(input: Command, seq?: number) {
     const { x, z, sprint, jump } = input
     const changed = x !== this.last.x || z !== this.last.z || sprint !== this.last.sprint
+    // A reliable socket only needs each update once. Send analog steering
+    // at 20 Hz but react immediately to jumps, stops and sharp turns.
+    if (this.reliable && !jump && this.elapsed < 0.049) {
+      const stopped = (x === 0 && z === 0) !== (this.last.x === 0 && this.last.z === 0)
+      if (!stopped && sprint === this.last.sprint && Math.hypot(x - this.last.x, z - this.last.z) < 0.5)
+        return
+    }
     // Repeat a changed direction (especially key-up) on the next tick.
     // Losing it shouldn't leave the host moving for an entire heartbeat.
     if (!changed && !jump && !this.repeatChange && this.elapsed < (this.fast ? 0.049 : 0.2)) return
-    this.repeatChange = this.fast && changed
+    this.repeatChange = this.fast && !this.reliable && changed
     this.last = input
     this.elapsed = 0
     const packet = JSON.stringify({ round: this.round, x, z, sprint, jump, seq })
     this.write(packet, this.fast)
-    if (jump && this.fast) this.write(packet, false)
+    if (jump && this.fast && !this.reliable) this.write(packet, false)
   }
   receiveMotion(packet: { round: number; tick: number; peak: number; players: unknown; ack: Ack[] }) {
     const { tick, round, peak, players, ack } = packet

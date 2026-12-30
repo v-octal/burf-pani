@@ -105,6 +105,7 @@ async function readQR(page) {
 async function exchange(h, g, friend = false, role = 'Chaser') {
   if (!friend) {
     await h.tap('#multiplayer')
+    if (await h.isVisible('#direct')) await h.tap('#direct')
     if (!process.env.LAN_ONLY) assert.ok(await h.isChecked('#internet'))
     if (process.env.LAN_ONLY) await h.uncheck('#internet')
     await h.tap('#host')
@@ -132,6 +133,7 @@ async function exchange(h, g, friend = false, role = 'Chaser') {
     await shot(g, 'join-link')
   } else {
     await g.tap('#multiplayer')
+    if (await g.isVisible('#direct')) await g.tap('#direct')
     if (process.env.LAN_ONLY) await g.uncheck('#internet')
     await g.tap('#join')
     await g.fill('#inCode', 'bad code')

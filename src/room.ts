@@ -11,6 +11,7 @@ import {
   type Member,
   type Choice,
 } from './lobby.ts'
+import { OnlineRoom } from './online.ts'
 import { linkCode } from './links.ts'
 import { sharing } from './share.ts'
 import { $, unlock } from './ui.ts'
@@ -39,6 +40,8 @@ export function setupRoom(
   let lobby: Lobby
   let hosting = false
   const humans = new Set<number>()
+  let online: OnlineRoom | undefined
+  const codeInput = $<HTMLInputElement>('#roomCode')
   let guestId = 0
   let round = 0
   const failure =
@@ -67,6 +70,9 @@ export function setupRoom(
     dialog.scrollTop = 0
   }
   function reset() {
+    online?.close()
+    online = undefined
+    codeInput.value = ''
     pending?.close()
     pending = undefined
     host?.close()
@@ -84,7 +90,7 @@ export function setupRoom(
     $('#standard').hidden = false
     dialog.setAttribute('aria-labelledby', 'heading')
   }
-  function open() {
+  function direct() {
     room.hidden = false
     $('#standard').hidden = true
     dialog.setAttribute('aria-labelledby', 'roomTitle')
@@ -101,7 +107,108 @@ export function setupRoom(
     }
     dialog.showModal()
   }
+  function open() {
+    if (location.protocol === 'file:' || !window.WebSocket) return direct()
+    room.hidden = false
+    $('#standard').hidden = true
+    dialog.setAttribute('aria-labelledby', 'roomTitle')
+    screen(
+      'Multiplayer',
+      'Play online with a six-character code. The server runs the match.',
+      'Back to lobby',
+      'onlineMenu',
+    )
+    dialog.showModal()
+  }
+  $('#direct').onclick = direct
   $('#multiplayer').onclick = open
+
+  function onlinePacket(packet: any) {
+    if (!online) return
+    if (packet.type === 'roster') {
+      if (!validLobby(packet.lobby) || !packet.lobby.members.some((m: Member) => m.id === packet.id)) return
+      if (match) {
+        returnToLobby()
+        match = undefined
+      }
+      guestId = packet.id
+      hosting = online.owner === guestId
+      round = packet.round
+      lobby = packet.lobby
+      displayLobby()
+    } else if (packet.type === 'start') {
+      humans.clear()
+      for (const id of packet.humans) humans.add(id)
+      hosting = online.owner === guestId
+      if (match && round === packet.round) {
+        if (hosting && match.read().winner) allowRegroup()
+        return
+      }
+      round = packet.round
+      match = new GuestMatch(
+        guestId,
+        packet.chasers,
+        packet.teams,
+        round,
+        (data) => online?.input(data),
+        'websocket',
+      )
+      play(match)
+    } else if (match instanceof GuestMatch) {
+      if (packet.type === 'motion') match.receiveMotion(packet)
+      if (packet.type === 'state') match.receive(packet.round, packet.frame)
+      if (packet.type === 'departed') {
+        departure(packet.id)
+        hosting = online.owner === guestId
+        if (hosting && match.read().winner) allowRegroup()
+      }
+    }
+  }
+  function allowRegroup() {
+    $('#resume').textContent = 'Team lobby'
+    $('#resume').hidden = false
+    $('#waitForOwner')?.remove()
+  }
+  function connectOnline(create: boolean) {
+    const code = create ? '' : codeInput.value.trim().toUpperCase()
+    if (!create && !/^[A-HJ-NP-Z2-9]{6}$/.test(code))
+      return message('Enter the six-character room code.', true)
+    unlock()
+    screen('Connecting…', create ? 'Opening an online room…' : 'Joining room ' + code + '…', 'Cancel')
+    const { lead, teams } = options()
+    const fail = (reason: string) => {
+      leave()
+      open()
+      codeInput.value = code
+      message(reason, true)
+    }
+    try {
+      online = new OnlineRoom(code, { runner: lead !== 0, teams }, onlinePacket, fail, (text) =>
+        match ? notify(text) : message(text),
+      )
+    } catch {
+      fail('Online rooms unavailable. Try direct play.')
+    }
+  }
+  $('#createOnline').onclick = () => connectOnline(true)
+  $('#joinOnline').onclick = () => connectOnline(false)
+  codeInput.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      connectOnline(false)
+    }
+  }
+  $('#copyRoom').onclick = async () => {
+    if (!online) return
+    const url = new URL(location.href)
+    url.hash = 'room=' + online.code
+    try {
+      await navigator.clipboard.writeText(url.href)
+      message('Link copied. Friends can join with the same link.')
+    } catch {
+      message('Share the code above with your friends.')
+    }
+  }
 
   const ready = $<HTMLButtonElement>('#readyUp')
   const launchButton = $<HTMLButtonElement>('#launch')
@@ -151,7 +258,12 @@ export function setupRoom(
     const cards = $('#roster')
     cards.classList.toggle('crowded', members.length > 4)
     cards.replaceChildren(...members.map(card))
-    $('#inviteTools').hidden = !hosting || !slots
+    $('#inviteTools').hidden = !!online || !hosting || !slots
+    $('#onlineInvite').hidden = !online
+    if (online) {
+      back.textContent = 'Leave room'
+      $('#codeText').textContent = online.code
+    }
     for (const role of ['chaser', 'runner'] as const) {
       const button = $<HTMLButtonElement>(role === 'chaser' ? '#pickChaser' : '#pickRunner')
       const capacity = role === 'chaser' ? teams.chasers : teams.runners
@@ -184,7 +296,7 @@ export function setupRoom(
     )
   }
   function departure(id: number) {
-    if (!id || !humans.delete(id)) return
+    if (!humans.delete(id)) return
     notify(names[id] + ' left · CPU took over')
   }
   function sendRoster(id: number, peer: Peer) {
@@ -196,6 +308,7 @@ export function setupRoom(
   }
   function request(choice: Choice) {
     if (match || pending) return
+    if (online) return online.send({ ...choice, round })
     if (hosting) {
       if (choose(lobby, 0, choice)) publishRoster()
     } else host?.send(JSON.stringify({ ...choice, round, fast: true }))
@@ -285,6 +398,14 @@ export function setupRoom(
   }
   function handleLink() {
     const hash = location.hash
+    if (/^#room=[A-HJ-NP-Z2-9]{6}$/.test(hash) && !match && !online && !pending && !host && !hosting) {
+      history.replaceState(history.state, '', location.pathname + location.search)
+      open()
+      codeInput.value = hash.slice(6)
+      $('#joinOnline').focus()
+      return
+    }
+    if (online) return
     if (!/^#(join|lan|reply)=/.test(hash)) return
     // Drop private data from the address bar and this history entry.
     try {
@@ -486,6 +607,7 @@ export function setupRoom(
   }
   function regroup() {
     if (!hosting || !match?.read().winner) return
+    if (online) return online.send({ type: 'regroup', round })
     match = undefined
     for (const m of lobby.members) m.ready = false
     returnToLobby()
@@ -493,6 +615,7 @@ export function setupRoom(
   }
   function launch() {
     if (!hosting || pending || match || !canStart(lobby)) return
+    if (online) return online.send({ type: 'launch', round })
     round++
     match = new HostedMatch(chaserSeats(lobby), lobby.teams, [...guests.keys()], round, (frame, ack) => {
       let compact, full
@@ -514,5 +637,5 @@ export function setupRoom(
   window.addEventListener('pagehide', () => {
     if (match || !room.hidden) leave()
   })
-  return { reset, close, regroup, humans, handleLink }
+  return { reset, close, regroup, humans, handleLink, isOwner: () => hosting, isOnline: () => !!online }
 }

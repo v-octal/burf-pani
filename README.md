@@ -1,6 +1,6 @@
 # Burf Pani · Last Bell
 
-A 3D browser freeze-tag match for 2–12 characters. Play solo against the CPU or invite friends over WebRTC. A WebGL 2 browser is required. The game runs locally in the browser after the files load. There are no runtime API keys, external assets or game servers.
+A 3D browser freeze-tag match for 2–12 characters. Play solo against the CPU, join an online room or invite friends over WebRTC. A WebGL 2 browser is required. Solo play and direct connections run entirely in the browser. Online rooms use Cloudflare Workers. The client needs no account or API keys.
 
 ![Last Bell courtyard and role picker](docs/last-bell.jpg)
 
@@ -10,7 +10,7 @@ For offline play, open `dist/Burf-Pani.html` directly in a WebGL 2 browser. The 
 
 Use Node 22.16 or later. Run `npm ci`, then `npm run dev` and follow the printed URL. Run `npm run build` for a static build in `dist/`. For hosting, serve the contents from the root of a site over HTTP or HTTPS. Each build also regenerates the offline HTML file.
 
-For GitHub Pages, select **GitHub Actions** under **Settings → Pages → Source**. The [Pages workflow](.github/workflows/pages.yml) tests each push to `main` and publishes the standalone game as `index.html` so it works under the repository name. Pages only serves the game files. Multiplayer connections still go directly between browsers.
+For GitHub Pages, select **GitHub Actions** under **Settings → Pages → Source**. The [Pages workflow](.github/workflows/pages.yml) tests each push to `main` and publishes the standalone game as `index.html` so it works under the repository name. Pages serves the game files. The online backend is deployed separately.
 
 Select the team counts at the top of the lobby or open **Settings**. Use the minus and plus buttons to choose 1–4 chasers and 1–8 runners. Pick Denner (chaser) or Runner with the bottom-left button. The counts include your player, and CPU players fill the other seats. The game saves the split locally when browser storage is available. **Reset teams** restores one chaser and five runners.
 
@@ -43,9 +43,19 @@ The minimap rotates with the camera. Yellow is you, red marks other chasers, nav
 
 ## Multiplayer
 
-[Open the game](https://v-octal.github.io/burf-pani/) or use the standalone HTML file. Everyone needs the same build and a WebRTC-capable browser. The ordinary **Play** button starts solo play.
+[Open the game](https://v-viii.com/burf-pani/) or [open the Cloudflare copy](https://burf-pani.vikas-indiehacking.workers.dev/). The ordinary **Play** button starts solo play.
 
-1. The host chooses team sizes in Settings, then opens **Multiplayer → Create room → Invite friend**. Leave **Internet play** on to try connecting across networks. Turn it off on both devices for LAN-only connections.
+### Online rooms
+
+Choose team sizes, then select **Multiplayer → Create online room**. Share the six-character room code or use **Copy link**. Friends open the link or type the code in Multiplayer and select **Join room**. Everyone picks a role and selects **Ready up**. The creator starts the match. The game fills empty seats with CPUs.
+
+The server runs gameplay even when the creator is in a menu or leaves. Keep your tab open. If the network drops, the tab automatically tries to reclaim its seat for up to 20 seconds. After that, a CPU takes over. Exiting deliberately gives up the seat immediately. When the creator leaves, another player takes over lobby controls. Room codes are shared invitations, so only send them to friends. A code cannot reclaim an occupied seat. Restarting the Worker ends active rooms.
+
+### Direct play
+
+Select **Multiplayer → Direct play · P2P**. Opening the standalone HTML file offline takes you directly to this option. Everyone needs a WebRTC-capable browser.
+
+1. The host chooses team sizes in Settings, then opens **Create room → Invite friend**. Leave **Internet play** on to try connecting across networks. Turn it off on both devices for LAN-only connections.
 2. Keep the host tab open. Select **Copy link** or **Share** and send the invitation privately. Nearby players can scan **Show QR** with a phone camera. The guest opens the link, selects **Join**, sends their reply link back and keeps their game open.
 3. The host opens the reply link in the same browser and profile on the original device, then returns to the host tab and selects **Accept**. If the browser cannot pass the reply between tabs, paste the reply link directly into the host tab. Create a fresh invite for each friend.
 4. In the **Team lobby**, everyone chooses **Chaser** or **Runner**. The host starts with their previous selection. Tap a selected role to free it for a teammate. Each person selects **Ready up** or **Unready** to change their choice. The host can start when everyone is ready. The CPU fills all remaining places.
@@ -68,7 +78,17 @@ For the smoothest play, refresh the game on both devices before creating the roo
 
 On a shared LAN, the host can open **Having trouble connecting?** and enter their own private IPv4 address before creating a fresh invite. This can help when the browser’s local device names cannot be resolved. On the guest device, cancel the previous reply before pasting the new invite.
 
+## Cloudflare setup
+
+Use `npm run build` followed by `npm run room:dev` to run the Worker and matching game locally at http://localhost:8787. Run `npm run test:rooms` in another terminal. Set `GAME_URL` to test a deployed build. The Vite dev client connects to the published backend by default.
+
+For deployment, sign in with `npx wrangler login`, check the account in `npx wrangler whoami`, then run `npm run room:deploy`. This builds the game, deploys the Worker and publishes a copy of the game using Workers Static Assets. The first deployment creates a SQLite-backed Durable Object class. For a fork, set your own workers.dev endpoint in `src/online.ts` and update allowed origins in `worker/index.ts` before building. No credentials belong in the repository.
+
+The [Workers Free limits](https://developers.cloudflare.com/durable-objects/platform/pricing/) are shared across the account. Active rooms consume request and duration quotas. Rooms close when empty and inactive lobbies close after five minutes. No scores, credentials or tick snapshots are written to SQLite. Direct play and solo play still work when the online quota runs out.
+
 ## Architecture
+
+- `worker/index.ts` routes each code to a single Durable Object. It owns seats, starts the simulation on a timer and validates input and lobby commands. Both the creator and other players use the same predicted guest client through `src/online.ts`. Reconnection uses an in-memory private token sent over the socket.
 
 - `src/game.ts` is a pure TypeScript host. The local host advances at 60 ticks per second with a seeded generator. Movement, timers, rescue requests, shielding, pathfinding, collision and victory all run there. The roster takes human IDs and fills every other slot with CPU logic. Multiplayer passes the exact list of chasers to keep character IDs stable across role changes.
 - `Session` accepts world-space commands and exposes a serializable frame. Jump (Pani when frozen) and relay are one-shot inputs. A relay changes `localId` only in solo play. Read the current frame as a borrowed view, since the local host mutates its state in place. Serialize or clone at the point of transmission. A frame is suitable for display. Resuming the simulation on another host would also require internal AI and random state.

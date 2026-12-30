@@ -283,7 +283,7 @@ export function coast(p: Player, seconds: number) {
 }
 const idle = { x: 0, z: 0, sprint: false, jump: false }
 export class LocalHost implements Session {
-  private controlled: number
+  protected controlled: number
   get localId() {
     return this.controlled
   }
@@ -440,7 +440,7 @@ export class LocalHost implements Session {
     // A solo player can take over a free teammate. Ownership changes, never
     // positions, immunity or stamina. Network seats cannot be taken over.
     const me = f.players[this.localId]
-    if (this.inputs.size === 1 && me.frozen && this.inputs.get(me.id)?.relay) {
+    if (this.inputs.size === 1 && me?.frozen && this.inputs.get(me.id)?.relay) {
       const score = (p: Player) =>
         dist(me, p) + (dist(closestChaser(f.players, p), p) < 3 ? 12 : 0) + (clear(me, p) ? 0 : 2)
       const next = f.players.filter((p) => !p.frozen && !p.chaser).sort((a, b) => score(a) - score(b))[0]
