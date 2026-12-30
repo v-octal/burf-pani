@@ -1,3 +1,4 @@
+import { X, Z } from '../src/game.ts'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
@@ -68,14 +69,14 @@ try {
     assert.ok(jerseyPixels > 350, name + ': player obscured (' + jerseyPixels + ' red pixels)')
     console.log(path)
   }
-  await view('wall', 0, 16)
+  await view('wall', 0, Z)
   await view('bench', -6, 7.65)
   await view('tree', -10, 2.35)
   await view('cart', 7, 2.65)
-  await view('corner', 17, 16, Math.PI / 4)
+  await view('corner', X, Z, Math.PI / 4)
   await view('canopy', 10, -10, 0, -0.74)
   await view('up', -6.9, -7, 0, 0.55)
-  await view('side', 16.9, -7, 0.39, 0)
+  await view('side', X - 0.1, -7, 0.39, 0)
   await page.keyboard.press('v')
   await page.keyboard.press('v')
   await view('switch', -2, 2)

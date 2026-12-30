@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 import { ChaseCamera, boom } from '../src/camera.ts'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { GuestMatch, HostedMatch, packState } from '../src/network.ts'
-import { STEP } from '../src/game.ts'
+import { STEP, X, Z } from '../src/game.ts'
 
 test('full orbits keep the entire player visible at corners and beside obstacles', () => {
   const chase = new ChaseCamera()
   const camera = new PerspectiveCamera(68, 390 / 844, 0.055, 150)
   for (const [x, z] of [
-    [0, 16],
-    [17, 16],
-    [-17, -16],
+    [0, Z],
+    [X, Z],
+    [-X, -Z],
     [-6, 7.65],
     [7, 2.65],
     [-10, 2.35],

@@ -14,7 +14,7 @@ import {
   surface,
   type Parent,
 } from './art.ts'
-import { props } from './game.ts'
+import { props, X, Z } from './game.ts'
 import { boom } from './camera.ts'
 import { foldedLeaf, treePaint } from './foliage.ts'
 import { facade, casement, tiledRoof, laundry } from './facades.ts'
@@ -140,7 +140,7 @@ function ground(g: Parent) {
     }
     c.putImageData(data, 0, 0)
   })
-  const floor = new T.Mesh(new T.PlaneGeometry(37, 37), new T.MeshLambertMaterial({ map }))
+  const floor = new T.Mesh(new T.PlaneGeometry(2 * X + 3, 2 * Z + 3), new T.MeshLambertMaterial({ map }))
   floor.rotation.x = -Math.PI / 2
   floor.material.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
@@ -156,11 +156,15 @@ function ground(g: Parent) {
   floor.receiveShadow = true
   g.add(floor)
   // Pavement continues under the shops when looking in from outside a boundary.
-  const pavement = new T.Mesh(new T.PlaneGeometry(56, 56), new T.MeshLambertMaterial({ color: '#c4a087' }))
+  const pavement = new T.Mesh(
+    new T.PlaneGeometry(2 * X + 22, 2 * Z + 22),
+    new T.MeshLambertMaterial({ color: '#c4a087' }),
+  )
   pavement.position.y = -0.02
   pavement.receiveShadow = true
   pavement.rotation.x = -Math.PI / 2
   g.add(pavement)
+  return floor
 }
 function paperGliders(scene: T.Scene) {
   const fleet = group(scene)
@@ -907,9 +911,10 @@ function building(g: Parent, x: number, w: number, id: number) {
 function garland(p: Parent, z: number, y: number, dip: number, angle: number) {
   const g = group(p, 0, y, z)
   g.rotation.y = angle
-  const h = (x: number) => (x * x * dip) / 324 - dip
+  const count = Math.ceil((X + 1) / (0.9 * Math.cos(angle)))
+  const h = (x: number) => dip * ((x / (count * 0.9)) ** 2 - 1)
   const palette = ['#ff4d3f', '#ffc122', '#12bbaf', '#ff7934', '#fc4272', '#38abee']
-  for (let i = -20; i < 20; i++) {
+  for (let i = -count; i < count; i++) {
     const x = i * 0.9
     rod(g, dark, [x, h(x), 0], [x + 0.9, h(x + 0.9), 0], 0.023)
     if (z === -8.6 && i >= 4 && i < 10) {
@@ -919,7 +924,7 @@ function garland(p: Parent, z: number, y: number, dip: number, angle: number) {
       laundry(fabric, i)
       continue
     }
-    const piece = cyl(g, palette[(i + 20) % 6], x + 0.45, h(x + 0.45) - 0.395, 0, 0.407, 0.84, 0.001, 4)
+    const piece = cyl(g, palette[(i + count) % 6], x + 0.45, h(x + 0.45) - 0.395, 0, 0.407, 0.84, 0.001, 4)
     piece.scale.z = 0.18
     piece.rotation.z = 0.18 * (rand() - 0.5) + x * 0.016
   }
@@ -964,13 +969,21 @@ export function courtyard(scene: T.Scene) {
   const sun = new T.DirectionalLight('#fff0d2', 4.45)
   sun.position.copy(sunlight).multiplyScalar(41)
   sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -27, right: 27, bottom: -27, top: 27, near: 0.2, far: 80 })
+  const courtSpan = Math.ceil(Math.hypot(X, Z)) + 3
+  Object.assign(sun.shadow.camera, {
+    left: -courtSpan,
+    right: courtSpan,
+    bottom: -courtSpan,
+    top: courtSpan,
+    near: 0.2,
+    far: 80,
+  })
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.radius = 1.767
   sun.shadow.bias = -0.00022
   sun.shadow.normalBias = 0.022
   scene.add(sun)
-  ground(scene)
+  const floor = ground(scene)
   paperGliders(scene)
   const scenery = group(scene)
   const park = group(scenery)
@@ -1029,7 +1042,9 @@ export function courtyard(scene: T.Scene) {
     if (kind === 'bench') for (const sx of [-1, 1]) shade(g, sx * 1.34, 0, 0.746, 1.612)
     // Arrange the diorama for the title. Restore the exact simulation transforms on Play.
     lobbyProps.push((staged, portrait) => {
-      g.visible = !(staged && (kind === 'bench' || kind === 'boxes' || kind === 'planter'))
+      g.visible =
+        !staged || kind === 'tree' || (kind === 'auto' && x === -6.9) || (kind === 'cart' && x === 7)
+      if (!g.visible) return
       g.position.set(x, 0, z)
       g.rotation.y = 0
       g.scale.setScalar(1)
@@ -1081,21 +1096,25 @@ export function courtyard(scene: T.Scene) {
   for (let i = 0; i < 4; i++) {
     const side = group(scenery)
     side.rotation.y = (i * Math.PI) / 2
-    const edge = group(side, 0, 0, i % 2 ? -17.65 : -16.65)
+    const halfWidth = i % 2 ? Z : X
+    const edge = group(side, 0, 0, -(i % 2 ? X : Z) - 0.65)
     const houses = group(edge)
     for (let j = -2; j <= 2; j++) building(houses, j * 9.08, 9.03, i * 5 + j + 2)
+    const frontage = (halfWidth + 3) / (2.5 * 9.08)
+    houses.scale.x = frontage
     if (i === 0)
       lobbyProps.push((staged) => {
         // Bring the homes into the title composition, leaving the match perimeter clear.
-        houses.position.z = staged ? 5.39 : 0
-        houses.scale.set(staged ? 0.879 : 1, staged ? 0.929 : 1, 1)
+        houses.position.z = staged ? Z - 10.61 : -1.6
+        houses.scale.set(staged ? 0.879 : frontage, staged ? 0.929 : 1, 1)
       })
     const curb = group(paving)
     curb.rotation.y = side.rotation.y
     curb.translateZ(edge.position.z)
-    box(curb, '#c4a087', 0, 0.13, -0.86, 37, 0.26, 2.14)
-    for (let j = -18; j <= 18; j++) box(curb, j % 2 ? '#474253' : '#fff0cd', j, 0.14, 0.19, 1, 0.27, 0.2)
-    for (const x of i === 0 ? [-17, 19] : [-14, -4, 12]) {
+    box(curb, '#c4a087', 0, 0.13, -0.86, 2 * halfWidth + 3, 0.26, 2.14)
+    for (let j = -halfWidth - 1; j <= halfWidth + 1; j++)
+      box(curb, j % 2 ? '#474253' : '#fff0cd', j, 0.14, 0.19, 1, 0.27, 0.2)
+    for (const x of i === 0 ? [-19, 18] : [-17, -4, 14]) {
       const t = group(edge, x, 0, -0.9)
       tree(t, 0.71 + rand() * 0.423, 31)
       scene.attach(t)
@@ -1110,7 +1129,8 @@ export function courtyard(scene: T.Scene) {
       cyl(edge, '#64505a', x, 4, -0.19, 0.096, 8, 0.14)
       box(edge, dark, x, 7.67, -0.17, 1.17, 0.12, 0.12)
     }
-    for (let j = -12; j < 12; j++) {
+    const segments = Math.ceil((halfWidth + 1) / 1.5)
+    for (let j = -segments; j < segments; j++) {
       const h = (n: number) => 7.57 - 1.45 * Math.abs(Math.cos(n * 0.26))
       for (const offset of [0, 0.36])
         rod(edge, dark, [j * 1.5, h(j) + offset, 0], [(j + 1) * 1.5, h(j + 1) + offset, 0], 0.024)
@@ -1130,7 +1150,8 @@ export function courtyard(scene: T.Scene) {
     if (staged !== wasStaged || portrait !== wasPortrait) {
       // Tighten the shadow map around the title lineup, then restore full
       // court coverage for gameplay. This retains the shoelace and leaf edges.
-      const span = staged ? 16 : 27
+      const span = staged ? 16 : courtSpan
+      floor.scale.set(staged ? 37 / (2 * X + 3) : 1, staged ? 37 / (2 * Z + 3) : 1, 1)
       Object.assign(sun.shadow.camera, { left: -span, right: span, bottom: -span, top: span })
       sun.shadow.camera.updateProjectionMatrix()
       lobbyProps.forEach((move) => move(staged, portrait))

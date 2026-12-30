@@ -14,6 +14,8 @@ For GitHub Pages, select **GitHub Actions** under **Settings → Pages → Sourc
 
 Select the team counts at the top of the lobby or open **Settings**. Use the minus and plus buttons to choose 1–4 chasers and 1–8 runners. Pick Denner (chaser) or Runner with the bottom-left button. The counts include your player, and CPU players fill the other seats. The game saves the split locally when browser storage is available. **Reset teams** restores one chaser and five runners.
 
+The 44 × 42 courtyard has a clear outside lane. Cut back through the benches and crates to break a chase. A runner on foot is slightly faster than a human chaser who has released Shift.
+
 Chasers need to freeze all runners simultaneously in 90 seconds. Runners win if any runner remains free at the buzzer. Tags happen on contact. Stand beside an ice crystal for about a second to rescue that teammate. Newly freed runners have a short immunity window.
 
 | Action                           | Desktop                                        | Touch          |
@@ -103,8 +105,8 @@ The [Workers Free limits](https://developers.cloudflare.com/durable-objects/plat
 - After building, run `node tests/performance.mjs` for a rotating-camera benchmark in Chrome. Set `GRAPHICS=light` or `GRAPHICS=full` to compare against Auto.
 - After building, `npm run test:multiplayer` opens the standalone game in separate Chrome processes, pairs players through the UI, and checks a duel, rematch, CPU takeover, a three-player Pani rescue and room shutdown. Set `MOTION_DELAY_MS=100` to add 100 ms each way, drop every tenth motion packet and delay every fourth by an extra 65 ms. Set `LAN_ONLY=1` for a local test with the private IPv4 fallback, or `REQUIRE_STUN=1` to require a selected server-reflexive route. Set `GAME_URL` to test a live deployment. Set `GAME_URL=https://game.test/burf-pani/` to test the local build with simulated HTTPS hosting, including QR decoding and cross-tab reply delivery.
 - With the dev server running, `node tests/teams-browser.mjs` checks the team controls, saved selections, the largest and smallest matches, and replay. Set `GAME_URL` to test the standalone file.
-- With the dev server running, `node tests/camera-browser.mjs` checks third-person visibility in nine camera positions. Add `--tour` to capture six first-person views of the buildings, street props and trees in the OS temporary directory.
-- `npm run balance` compares 40 seeded rounds each for CPU play and scripted chasing.
+- With the dev server running, `node --experimental-strip-types tests/camera-browser.mjs` checks third-person visibility in nine camera positions. Add `--tour` to capture six first-person views of the buildings, street props and trees in the OS temporary directory.
+- `npm run balance` compares 40 seeded rounds each for CPU play, scripted chasing, a scripted runner against the CPU in a team and a duel, and two scripts playing against each other. The scripts use player controls and know all positions. They are repeatable comparisons, not human win rates.
 - With the dev server running, `node tests/gameplay-browser.mjs` checks vaults, sprint stamina, camera movement, a Pani call and a teammate switch using keyboard, mouse, wheel events and emulated touch.
 - With the dev server running and Chrome installed, `node tests/preview.mjs` checks desktop and emulated touch controls, saving screenshots in the OS temporary directory. Set `GAME_URL` if the dev server uses a different URL. Add `--round` to wait for an end screen and check replay.
 

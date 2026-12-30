@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LocalHost, STEP, DURATION, blocks, X, Z } from '../src/game.ts'
+import { LocalHost, STEP, DURATION, blocks, X, Z, clear, props, planVault } from '../src/game.ts'
 
 const ids = [0, 1, 2, 3, 4, 5]
 const advance = (host, seconds) => {
@@ -284,7 +284,7 @@ test('CPU runners keep their regular speed when fleeing or rescuing', () => {
   const host = new LocalHost(0, [], 13)
   for (let i = 0; i < 900; i++) {
     host.step()
-    for (const p of host.read().players.slice(1)) assert.ok(p.moving <= 4.72 && p.energy === 1)
+    for (const p of host.read().players.slice(1)) assert.ok(p.moving <= 5.2 && p.energy === 1)
   }
 })
 
@@ -350,4 +350,72 @@ test('invalid team sizes are rejected', () => {
   ]) {
     assert.throws(() => new LocalHost(0, [0], 1, { chasers, runners }), RangeError)
   }
+})
+
+test('the enlarged courtyard has a clear perimeter lane and two-way vault landings', () => {
+  const host = new LocalHost(3, ids)
+  const corners = [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ].map(([x, z]) => ({ x: x * (X - 1), z: z * (Z - 1) }))
+  corners.forEach((corner, i) => assert.ok(clear(corner, corners[(i + 1) % 4])))
+  for (const [kind, x, z, , depth] of props) {
+    if (kind !== 'bench' && kind !== 'boxes') continue
+    for (const dir of [-1, 1]) {
+      const p = at(host, 0, x, z - dir * (depth / 2 + 1))
+      assert.ok(clear(p, p))
+      const vault = planVault(p, 0, dir)
+      assert.equal(vault?.centre, z)
+      assert.ok(Math.abs(vault.to) < Z && clear({ x, z: vault.to }, { x, z: vault.to }))
+    }
+  }
+  const p = at(host, 0, X - 1, Z - 1)
+  host.send(0, { ...north, x: 1, z: 1 })
+  advance(host, 1)
+  assert.deepEqual([p.x, p.z], [X, Z])
+})
+
+test('a runner can pull away until a human chaser sprints and gets within reach', () => {
+  const host = new LocalHost(0, ids)
+  const runner = at(host, 1, 0, 8.75)
+  host.send(0, north)
+  host.send(1, north)
+  advance(host, 1)
+  assert.ok(!runner.frozen && host.read().players[0].z - runner.z > 1.25)
+  host.send(0, { ...north, sprint: true })
+  advance(host, 0.3)
+  assert.ok(runner.frozen)
+})
+
+test('a CPU chaser has to recover between short sprints', () => {
+  const host = new LocalHost(0, ids.slice(1))
+  const hunter = host.read().players[0]
+  // Keep the same short gap while timing the chaser's decisions.
+  const speeds = []
+  for (let i = 0; i < 120; i++) {
+    at(host, 0, 0, 10)
+    at(host, 1, 0, 6.5)
+    host.step()
+    speeds.push(hunter.moving)
+  }
+  assert.ok(speeds[0] > 6)
+  assert.ok(speeds.slice(35, 85).every((speed) => speed < 6))
+  assert.ok(speeds.slice(90).some((speed) => speed > 6))
+})
+
+test('a distant CPU avoids a guarded rescue but still answers a human Pani call', () => {
+  const host = new LocalHost(0, [0, 2], 13, { chasers: 1, runners: 3 })
+  const friend = at(host, 1, 0, -8)
+  const human = at(host, 2, 0, 5)
+  const bot = at(host, 3, 1, 5)
+  bot.frozen = true
+  host.step()
+  assert.equal(friend.helping, null)
+  human.frozen = true
+  host.send(2, { ...north, jump: true })
+  advance(host, 0.2)
+  assert.ok(human.call > 0)
+  assert.equal(friend.helping, 2)
 })

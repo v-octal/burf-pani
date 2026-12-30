@@ -3,6 +3,8 @@ import { stationery } from './stationery.ts'
 import * as T from 'three'
 import {
   LocalHost,
+  X,
+  Z,
   DEFAULT_TEAMS,
   MAX_TEAMS,
   validTeams,
@@ -716,9 +718,13 @@ function drawRadar(f: Frame) {
   c.rotate(yaw)
   c.strokeStyle = '#223782'
   c.lineWidth = 2
-  c.strokeRect(-109, -103, 218, 206)
+  // Keep the corners and player markers inside the radar at every yaw.
+  const scale = 133 / Math.hypot(X, Z)
+  c.strokeRect(-X * scale, -Z * scale, 2 * X * scale, 2 * Z * scale)
   c.fillStyle = '#b89e81'
-  blocks.forEach((b) => c.fillRect((b.x - b.a) * 6.4, (b.z - b.b) * 6.4, b.a * 12.8, b.b * 12.8))
+  blocks.forEach((b) =>
+    c.fillRect((b.x - b.a) * scale, (b.z - b.b) * scale, b.a * 2 * scale, b.b * 2 * scale),
+  )
   for (const p of f.players) {
     if (p.id === session.localId) continue
     if (p.call && !me.chaser) {
@@ -726,7 +732,7 @@ function drawRadar(f: Frame) {
       c.lineWidth = 4
       c.strokeStyle = '#087eaf'
       c.beginPath()
-      c.arc(p.x * 6.4, p.z * 6.4, 16 + 4 * Math.sin(f.tick * 0.12), 0, Math.PI * 2)
+      c.arc(p.x * scale, p.z * scale, 16 + 4 * Math.sin(f.tick * 0.12), 0, Math.PI * 2)
       c.stroke()
       c.restore()
     }
@@ -734,15 +740,15 @@ function drawRadar(f: Frame) {
       c.strokeStyle = '#172972'
       c.lineWidth = 3
       c.beginPath()
-      c.arc(p.x * 6.4, p.z * 6.4, 12, 0, Math.PI * 2)
+      c.arc(p.x * scale, p.z * scale, 12, 0, Math.PI * 2)
       c.stroke()
     }
     c.fillStyle = p.chaser ? '#ec2331' : p.frozen ? '#0dbee1' : '#172972'
     c.beginPath()
-    c.arc(p.x * 6.4, p.z * 6.4, 8, 0, 7)
+    c.arc(p.x * scale, p.z * scale, 8, 0, 7)
     c.fill()
   }
-  c.translate(me.x * 6.4, me.z * 6.4)
+  c.translate(me.x * scale, me.z * scale)
   c.rotate(-yaw)
   c.fillStyle = '#ffbd23'
   c.beginPath()

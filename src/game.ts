@@ -43,8 +43,8 @@ export const STEP = 1 / 60,
   DURATION = 90,
   SPRINT_SECONDS = 6,
   RESCUE_SECONDS = 0.95,
-  X = 17,
-  Z = 16
+  X = 22,
+  Z = 21
 const roster = [
   { name: 'Veer', x: 0, z: 10, yaw: 0 },
   { name: 'Riya', x: -3.65, z: 3.2, yaw: -2.35 },
@@ -89,6 +89,17 @@ export const props = [
   ['planter', 13.8, 0, 2, 2],
   ['planter', -12, -2, 2, 2],
   ['bench', -3.3, -0.6, 3.4, 1.05],
+  // Leave a continuous outside lane, with shortcuts back into the courtyard.
+  ['bench', -10, -16, 3.4, 1.05],
+  ['cart', 1.5, -16, 3.4, 1.85],
+  ['boxes', 14, -14, 2.5, 1.8],
+  ['bench', 17.5, -5, 3.4, 1.05],
+  ['planter', 17.5, 6, 2, 2],
+  ['bench', 8, 15, 3.4, 1.05],
+  ['boxes', -3, 15.5, 2.5, 1.8],
+  ['auto', -16, 14, 2.2, 3.6],
+  ['bench', -17, 3, 3.4, 1.05],
+  ['planter', -17.5, -7, 2, 2],
 ] as const
 export const blocks = props.map(([, x, z, w, d]) => ({ x, z, a: w / 2, b: d / 2 }))
 export type Vault = {
@@ -269,7 +280,10 @@ export function movePlayer(p: Player, c: Command, user = true) {
   p.energy = clamp(p.energy + STEP * (pushing ? -drain : 0.165), 0, 1)
   if (p.energy < 1e-8) p.energy = 0
   if (c.jump && p.y === 0) p.vy = 6
-  const speed = (p.chaser ? (user ? 5.55 : 5.52) : user ? 5.2 : 4.72) * (fast ? 1.44 : 1)
+  // A runner can open a gap when a human chaser releases Shift.
+  const chaseSpeed = user ? 5.05 : 5.3
+  const sprintSpeed = user ? 7.1 : 6.2
+  const speed = !p.chaser ? 5.2 : fast ? sprintSpeed : chaseSpeed
   p.moving = Math.min(1, length) * speed
   coast(p, STEP)
 }
@@ -381,8 +395,12 @@ export class LocalHost implements Session {
         )
       )
         continue
+      // Avoid sending distant teammates back across a chaser's path.
+      // Keep responding to humans and finish rescues already in progress.
+      const guarded = dist(friend, closestChaser(players, friend))
       for (const p of free) {
         const distance = dist(p, friend)
+        if (!friend.thaw && !this.inputs.has(friend.id) && distance > guarded + 5) continue
         if (dist(p, closestChaser(players, p)) < (distance < 1.65 ? 2.4 : 4)) continue
         const score =
           distance +
@@ -418,14 +436,16 @@ export class LocalHost implements Session {
       if (!prey) return idle
       this.targets.set(p.id, prey.id)
       const gap = dist(prey, p)
-      // Lead a crossing runner a few strides, without aiming through cover.
-      const lead = Math.min(0.48, gap / 13) * prey.moving
+      // Aim just ahead of a runner so a sharp turn can beat the intercept.
+      const lead = Math.min(0.18, gap / 20) * prey.moving
       const intercept = {
         x: clamp(prey.x - Math.sin(prey.yaw) * lead, -X, X),
         z: clamp(prey.z - Math.cos(prey.yaw) * lead, -Z, Z),
       }
       goal = clear(prey, intercept) && clear(p, intercept) ? intercept : path(p, prey)
-      sprint = gap < 4.8 && p.energy > 0.08 && !prey.shield
+      // Commit to a short burst, then recover before sprinting again.
+      const sprinting = this.commands.get(p.id)?.sprint
+      sprint = gap < 4.5 && !prey.shield && p.energy >= (sprinting ? 0.85 : 0.99)
     } else {
       const friend = p.helping === null ? null : players[p.helping]
       if (friend?.frozen) {
@@ -456,7 +476,7 @@ export class LocalHost implements Session {
             Math.cos(wander - a) * 0.63 +
             this.random() * 0.45 -
             separation -
-            0.12 * (Math.max(0, Math.abs(c.x) - 13) + Math.max(0, Math.abs(c.z) - 12))
+            0.12 * (Math.max(0, Math.abs(c.x) - (X - 4)) + Math.max(0, Math.abs(c.z) - (Z - 4)))
           if (s > top) {
             top = s
             goal = c
@@ -465,7 +485,9 @@ export class LocalHost implements Session {
       }
     }
     if (!goal) return idle
-    const length = dist(p, goal) || 1
+    // A lone runner has no chance of a rescue after the first tag.
+    const pace = p.chaser && this.state.teams.runners === 1 ? 0.79 : 1
+    const length = (dist(p, goal) || 1) / pace
     return { x: (goal.x - p.x) / length, z: (goal.z - p.z) / length, sprint, jump: false }
   }
   private commands = new Map<number, Command>()
@@ -499,7 +521,7 @@ export class LocalHost implements Session {
         p.call = Math.max(0, p.call - STEP)
         continue
       }
-      if (!user && (!this.commands.has(p.id) || (f.tick + p.id) % 10 === 0))
+      if (!user && (!this.commands.has(p.id) || (f.tick + p.id) % (p.chaser ? 16 : 10) === 0))
         this.commands.set(p.id, this.bot(p))
       const c = user ?? this.commands.get(p.id)!
       if (p.id === this.localId && user) this.motion.step(p, c)
@@ -511,7 +533,7 @@ export class LocalHost implements Session {
       if (p.chaser || p.frozen || p.shield) continue
       // Only one chaser gets credit. Break equal distances by seat order.
       let tagger: Player | undefined
-      let range = 1.42
+      let range = 1.15
       for (const h of f.players) {
         if (!h.chaser) continue
         const gap = dist(p, h)
