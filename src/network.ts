@@ -1,5 +1,6 @@
 import {
   LocalHost,
+  LocalMotion,
   initial,
   movePlayer,
   coast,
@@ -185,6 +186,7 @@ export class GuestMatch implements Session {
   private action?: Command
   private elapsed = 0
   private lag = 0
+  private motion = new LocalMotion()
   private seq = 0
   private history: Input[] = []
   private predicted: Player
@@ -346,16 +348,25 @@ export class GuestMatch implements Session {
           c.seq < Math.min(through, seq) ||
           (!c.jump && c.x === this.input.x && c.z === this.input.z && c.sprint === this.input.sprint),
       )
+    // Held ticks only repeat the acknowledged input. They cannot confirm
+    // a jump, key release or turn that is still travelling to the server.
+    let repeated = !steady && held ? this.history.find((c) => c.seq === seq) : undefined
     for (const c of this.history) {
-      if (c.seq <= (steady ? through : seq + held)) continue
+      if (c.seq <= (steady ? through : seq)) continue
+      if (repeated && c.seq <= seq + held) {
+        if (!c.jump && c.x === repeated.x && c.z === repeated.z && c.sprint === repeated.sprint) continue
+        repeated = undefined
+      }
       if (c.seq <= seq) coast(p, STEP)
       else movePlayer(p, c)
     }
     const x = previous.x - p.x,
       y = previous.y - p.y,
       z = previous.z - p.z
-    this.correction =
-      p.frozen || previous.frozen || Math.hypot(x, y, z) > 3 ? { x: 0, y: 0, z: 0 } : { x, y, z }
+    if (p.frozen || previous.frozen || Math.hypot(x, y, z) > 3) {
+      this.correction = { x: 0, y: 0, z: 0 }
+      this.motion.reset()
+    } else this.correction = { x, y, z }
   }
   private predict(seconds: number) {
     if (this.current.tick !== this.target.tick) this.reconcile()
@@ -368,7 +379,8 @@ export class GuestMatch implements Session {
       this.transmit(cmd, cmd.seq)
       this.history.push(cmd)
       if (this.history.length > 45) this.history.shift()
-      if (!this.stalled) movePlayer(this.predicted, cmd)
+      if (this.stalled) this.motion.reset()
+      else this.motion.step(this.predicted, cmd)
     }
     const c = this.correction
     // Limit horizontal correction speed so normal network jitter cannot
@@ -376,7 +388,7 @@ export class GuestMatch implements Session {
     const distance = Math.hypot(c.x, c.z)
     const decay = Math.max(
       Math.exp(-seconds * 16),
-      distance ? 1 - (seconds * Math.max(1.1, distance * 4)) / distance : 0,
+      distance ? 1 - (seconds * clamp(distance * 4, 1.1, 2)) / distance : 0,
     )
     c.x *= decay
     c.y *= Math.exp(-seconds * 16)
@@ -435,5 +447,9 @@ export class GuestMatch implements Session {
   }
   read() {
     return this.current
+  }
+  display() {
+    if (!this.fast || this.stalled) return this.current
+    return this.motion.display(this.current, this.localId, this.lag)
   }
 }

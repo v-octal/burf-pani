@@ -757,8 +757,8 @@ function drawRadar(f: Frame) {
 }
 // Multiplayer menus release controls while the shared clock keeps running.
 // Hidden tabs may lose animation frames, so give the host a timer fallback.
-function updateOnline() {
-  const ms = performance.now()
+function updateOnline(ms = performance.now()) {
+  if (ms <= lastOnline) return
   const elapsed = clamp((ms - lastOnline) / 1000, 0, 2)
   lastOnline = ms
   advance(elapsed)
@@ -891,10 +891,10 @@ async function boot() {
     previous = ms
     now = ms / 1000
     monitor(ms)
-    if (multiplayer() && (mode === 'playing' || mode === 'paused')) updateOnline()
+    if (multiplayer() && (mode === 'playing' || mode === 'paused')) updateOnline(ms)
     else if (mode === 'playing') advance(dt)
     const lobby = mode === 'lobby',
-      f = lobby ? ready : session.read()
+      f = lobby ? ready : session.display()
     if (activeCount !== f.players.length) resizeRoster(f.players.length)
     if (lobby) {
       if (modal.open && room.humans.size) portraits()

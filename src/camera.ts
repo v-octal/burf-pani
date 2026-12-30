@@ -17,9 +17,12 @@ export class ChaseCamera {
   follow(p: Pick<Player, 'x' | 'y' | 'z'>, yaw: number, pitch: number, dt: number) {
     const snap = !this.initialized || Math.hypot(this.x - p.x, this.z - p.z) > 2
     this.initialized = true
-    const follow = snap ? 1 : 1 - Math.exp(-dt * 34)
-    this.x += (p.x - this.x) * follow
-    this.z += (p.z - this.z) * follow
+    // The avatar already moves between simulation ticks. A separate horizontal
+    // filter would make it slide back and forth in the frame as timing varies.
+    if (snap || dt > 0) {
+      this.x = p.x
+      this.z = p.z
+    }
     // Let the character jump inside the frame without bouncing the whole view.
     this.height += (p.y * 0.55 - this.height) * (snap ? 1 : 1 - Math.exp(-dt * 14))
     const elevation = clamp(0.39 - pitch * 0.7, 0.015, 0.96)

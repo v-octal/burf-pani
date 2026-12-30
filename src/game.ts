@@ -36,6 +36,7 @@ export interface Session {
   readonly localId: number
   advance(seconds: number): void
   read(): Frame
+  display(): Frame
   send(player: number, input: Command): void
 }
 export const STEP = 1 / 60,
@@ -282,6 +283,38 @@ export function coast(p: Player, seconds: number) {
   move(p, -Math.sin(p.yaw) * p.moving * seconds, -Math.cos(p.yaw) * p.moving * seconds)
 }
 const idle = { x: 0, z: 0, sprint: false, jump: false }
+
+// Interpolate the last local step at display refresh rate. Store displacement
+// so a network correction moves both ends of the step by the same amount.
+export class LocalMotion {
+  private dx = 0
+  private dy = 0
+  private dz = 0
+  reset() {
+    this.dx = this.dy = this.dz = 0
+  }
+  step(p: Player, command: Command) {
+    const { x, y, z } = p
+    movePlayer(p, command)
+    this.dx = p.x - x
+    this.dy = p.y - y
+    this.dz = p.z - z
+  }
+  display(frame: Frame, id: number, lag: number): Frame {
+    const p = frame.players[id]
+    if (!p || frame.winner || p.frozen || !(this.dx || this.dy || this.dz)) return frame
+    const remaining = 1 - lag / STEP
+    const players = frame.players.slice()
+    players[id] = {
+      ...p,
+      x: p.x - this.dx * remaining,
+      y: Math.max(0, p.y - this.dy * remaining),
+      z: p.z - this.dz * remaining,
+    }
+    return { ...frame, players }
+  }
+}
+
 export class LocalHost implements Session {
   protected controlled: number
   get localId() {
@@ -301,6 +334,10 @@ export class LocalHost implements Session {
     }
   }
   private lag = 0
+  private motion = new LocalMotion()
+  display() {
+    return this.motion.display(this.state, this.localId, this.lag)
+  }
   advance(seconds: number) {
     this.lag += seconds
     while (this.lag >= STEP) {
@@ -457,6 +494,7 @@ export class LocalHost implements Session {
       // One-shot actions are consumed on the first host tick of a render frame.
       if (user?.relay || user?.jump) this.inputs.set(p.id, { ...user, relay: false, jump: false })
       if (p.frozen) {
+        if (p.id === this.localId) this.motion.reset()
         if (user?.jump && !p.call) p.call = 4
         p.call = Math.max(0, p.call - STEP)
         continue
@@ -464,7 +502,8 @@ export class LocalHost implements Session {
       if (!user && (!this.commands.has(p.id) || (f.tick + p.id) % 10 === 0))
         this.commands.set(p.id, this.bot(p))
       const c = user ?? this.commands.get(p.id)!
-      movePlayer(p, c, !!user)
+      if (p.id === this.localId && user) this.motion.step(p, c)
+      else movePlayer(p, c, !!user)
     }
     // Resolve every tag first. A runner caught on the same tick as a
     // rescue cannot save a teammate just because their roster ID is higher.

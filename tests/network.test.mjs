@@ -306,3 +306,41 @@ test('online rooms throttle small analog changes, send stops immediately and sen
   guest.advance(STEP)
   assert.equal(packets.filter((p) => p.jump).length, 1)
 })
+
+test('a delayed acknowledgement cannot roll back a turn, a jump or a stop between ticks', () => {
+  const guest = new GuestMatch(0, 0, teams, 2, () => {}, 'websocket')
+  guest.send(0, input)
+  guest.advance(STEP)
+  guest.send(0, { ...input, x: -1, jump: true })
+  guest.advance(STEP)
+  const host = game()
+  host.send(0, input)
+  host.advance(2 * STEP)
+  guest.receiveMotion(JSON.parse(packState(2, host.read(), [[1, 1]])))
+  guest.advance(STEP / 2)
+  const turned = guest.display().players[0]
+  assert.ok(turned.yaw > 0 && turned.vy > 0)
+  guest.send(0, { ...input, x: 0 })
+  guest.advance(STEP / 2)
+  host.advance(2 * STEP)
+  guest.receiveMotion(JSON.parse(packState(2, host.read(), [[1, 3]])))
+  guest.advance(STEP / 2)
+  const stopped = guest.display().players[0]
+  assert.equal(stopped.moving, 0)
+  assert.ok(stopped.yaw > 0 && stopped.y > turned.y)
+})
+
+test('a large server correction cannot push a running player backwards', () => {
+  const guest = new GuestMatch(0, 0, teams, 2, () => {}, 'websocket')
+  guest.send(0, input)
+  guest.advance(0.25)
+  guest.advance(STEP * 6)
+  const x = guest.display().players[0].x
+  const frame = initial(0, teams)
+  frame.tick = 21
+  guest.receive(2, frame, [21, 0])
+  for (let i = 0; i < 8; i++) {
+    guest.advance(STEP / 2)
+    assert.ok(guest.display().players[0].x > x)
+  }
+})
