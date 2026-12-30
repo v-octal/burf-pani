@@ -98,9 +98,34 @@ let first = false,
   now = 0,
   noticeEnd = 0
 let joystick = { x: 0, y: 0 }
+const graphics = $<HTMLSelectElement>('#graphics')
+const graphicsKey = 'burf-pani.graphics'
+try {
+  const saved = localStorage.getItem(graphicsKey)
+  if (saved === 'light' || saved === 'full') graphics.value = saved
+} catch {
+  /* Storage may be disabled. */
+}
+let lean = graphics.value === 'light'
+let fps = 0
+let slowWindows = 0
+graphics.onchange = () => {
+  try {
+    localStorage.setItem(graphicsKey, graphics.value)
+  } catch {
+    /* session only */
+  }
+  lean = graphics.value === 'light'
+  slowWindows = 0
+  size()
+}
 const size = () => {
   renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, 1.6, Math.sqrt(3000000 / (innerWidth * innerHeight))),
+    Math.min(
+      window.devicePixelRatio,
+      lean ? 1 : 1.6,
+      Math.sqrt((lean ? 1100000 : 3000000) / (innerWidth * innerHeight)),
+    ),
   )
   renderer.setSize(innerWidth, innerHeight, false)
   camera.aspect = innerWidth / innerHeight
@@ -248,6 +273,7 @@ function show(title: string, html: string, action: string, settings = false) {
       : session instanceof GuestMatch
         ? 'Leave room'
         : 'Back to lobby'
+  $('#graphicsSettings').hidden = !settings
   $('#cameraSettings').hidden = !settings
   $('#teamSettings').hidden = !settings || mode !== 'lobby'
   $('#heading').textContent = title
@@ -514,8 +540,14 @@ function advance(dt: number) {
         connection.textContent = session.stalled
           ? 'Waiting for host…'
           : session.responseMs
-            ? 'Host response · ' + Math.round(session.responseMs / 10) * 10 + ' ms'
-            : 'Connected to host'
+            ? 'Host response · ' +
+              Math.round(session.responseMs / 10) * 10 +
+              ' ms · ' +
+              session.updatesPerSecond +
+              ' updates/s'
+            : session.legacy
+              ? 'Older host version · Refresh both games for smoother play'
+              : 'Connected to host'
     }
   }
   if (f.tick === tick) return
@@ -794,11 +826,65 @@ async function boot() {
     }
     renderer.setViewport(old)
   }
+  // Performance mode bakes the courtyard once, leaving the soft contact
+  // shadows attached to the moving models. Never bake players into the court.
+  const casters: T.Object3D[] = []
+  let lastShadow = -Infinity,
+    previousLobby = false,
+    cached = false
+  function updateShadows(ms: number, lobby: boolean) {
+    const baked = lean && !lobby
+    const refresh = lobby !== previousLobby || baked !== cached
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate =
+      refresh || (!baked && (graphics.value === 'full' || ms - lastShadow >= 32))
+    if (refresh) {
+      if (baked) {
+        for (const { group } of kids)
+          group.traverse((o) => {
+            if (o.castShadow) {
+              casters.push(o)
+              o.castShadow = false
+            }
+          })
+      } else {
+        for (const o of casters) o.castShadow = true
+        casters.length = 0
+      }
+    }
+    if (renderer.shadowMap.needsUpdate) lastShadow = ms
+    previousLobby = lobby
+    cached = baked
+  }
   let previous = performance.now()
+  let sampleStart = previous,
+    frames = 0
+  function monitor(ms: number) {
+    frames++
+    if (ms - sampleStart >= 1000) {
+      fps = Math.round((frames * 1000) / (ms - sampleStart))
+      frames = 0
+      sampleStart = ms
+      if (mode === 'playing' && !document.hidden && graphics.value === 'auto' && !lean && fps < 45) {
+        if (++slowWindows >= 2) {
+          lean = true
+          size()
+        }
+      } else slowWindows = 0
+    }
+    if (modal.open && !$('#graphicsSettings').hidden) {
+      const el = $('#performanceInfo')
+      const info =
+        (fps ? fps + ' FPS · ' : '') +
+        (lean ? 'Performance' : graphics.value === 'full' ? 'Full detail' : 'Balanced')
+      if (el.textContent !== info) el.textContent = info
+    }
+  }
   function render(ms: number) {
     const dt = clamp((ms - previous) / 1000, 0, 0.1)
     previous = ms
     now = ms / 1000
+    monitor(ms)
     if (multiplayer() && (mode === 'playing' || mode === 'paused')) updateOnline()
     else if (mode === 'playing') advance(dt)
     const lobby = mode === 'lobby',
@@ -872,6 +958,7 @@ async function boot() {
       if (now > noticeEnd) $('#notice').textContent = ''
       drawRadar(f)
     }
+    updateShadows(ms, lobby)
     renderer.render(scene, camera)
     $('#loading').hidden = true
     requestAnimationFrame(render)

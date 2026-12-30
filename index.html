@@ -95,6 +95,14 @@
           </div>
           <div id="teamInfo"><span aria-live="polite"></span><button id="defaults">Reset teams</button></div>
         </div>
+        <label id="graphicsSettings" hidden>
+          <span>Graphics <small id="performanceInfo"></small></span>
+          <select id="graphics" aria-label="Graphics">
+            <option value="auto">Auto</option>
+            <option value="light">Performance</option>
+            <option value="full">Full detail</option>
+          </select>
+        </label>
         <label id="cameraSettings" hidden>
           <span>Invert touchpad camera<small>Two-finger swipes and wheel scrolling</small></span>
           <input type="checkbox" role="switch" id="invertTrackpad" checked />

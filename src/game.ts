@@ -268,12 +268,18 @@ export function movePlayer(p: Player, c: Command, user = true) {
   p.energy = clamp(p.energy + STEP * (pushing ? -drain : 0.165), 0, 1)
   if (p.energy < 1e-8) p.energy = 0
   if (c.jump && p.y === 0) p.vy = 6
-  p.vy -= STEP * 17
-  p.y = Math.max(0, p.y + p.vy * STEP)
-  if (!p.y) p.vy = 0
   const speed = (p.chaser ? (user ? 5.55 : 5.52) : user ? 5.2 : 4.72) * (fast ? 1.44 : 1)
   p.moving = Math.min(1, length) * speed
-  move(p, -Math.sin(p.yaw) * p.moving * STEP, -Math.cos(p.yaw) * p.moving * STEP)
+  coast(p, STEP)
+}
+
+// Continue a known velocity without inventing any decisions or gameplay events.
+export function coast(p: Player, seconds: number) {
+  if (p.frozen || p.vault) return
+  p.vy -= seconds * 17
+  p.y = Math.max(0, p.y + p.vy * seconds)
+  if (!p.y) p.vy = 0
+  move(p, -Math.sin(p.yaw) * p.moving * seconds, -Math.cos(p.yaw) * p.moving * seconds)
 }
 const idle = { x: 0, z: 0, sprint: false, jump: false }
 export class LocalHost implements Session {

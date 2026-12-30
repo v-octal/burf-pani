@@ -220,3 +220,51 @@ test('compact updates reject corrupt data, stale rounds and invalid acknowledgem
     assert.equal(guest.read().tick, 0)
   }
 })
+
+test('bursty delivery keeps two straight runs continuous and bounded', () => {
+  const queue = []
+  const seven = { chasers: 1, runners: 6 }
+  let tick = 0,
+    seed = 331
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  function schedule(deliver) {
+    if (random() < 0.08) return
+    const due = tick + 4 + Math.floor(random() * 6) + (tick % 39 < 9 ? 8 : 0)
+    ;(queue[due] ??= []).push(deliver)
+  }
+  const guest = new GuestMatch(1, 0, seven, 1, (data) => schedule(() => host.receive(1, JSON.parse(data))))
+  const host = new HostedMatch(0, seven, [1, 2], 1, (frame, ack) => {
+    const packet = JSON.parse(packState(1, frame, ack))
+    schedule(() => guest.receiveMotion(packet))
+  })
+  let previous = guest.read()
+  for (; tick < 110; tick++) {
+    for (const f of queue[tick] ?? []) f()
+    const command = { x: 1, z: 0, sprint: false, jump: false }
+    guest.send(1, command)
+    guest.advance(STEP)
+    host.send(2, command)
+    host.advance(STEP)
+    // After warmup and before reaching the cart.
+    if (tick >= 25 && tick < 95)
+      for (const i of [1, 2]) {
+        const speed = (guest.read().players[i].x - previous.players[i].x) / STEP
+        assert.ok(speed > 3 && speed < 7, 'runner ' + i + ' speed ' + speed + ' at tick ' + tick)
+      }
+    previous = guest.read()
+  }
+  assert.ok(guest.updatesPerSecond > 0)
+})
+test('remote extrapolation stops during an outage and never crosses a bench', () => {
+  const guest = new GuestMatch(1, 0, teams, 2, () => {})
+  const frame = initial(0, teams)
+  Object.assign(frame.players[0], { x: 0, z: 10, moving: 5.55, yaw: 0 })
+  Object.assign(frame.players[2], { x: -3.3, z: 0.4, moving: 5.2, yaw: 0 })
+  frame.tick = 2
+  guest.receiveMotion(JSON.parse(packState(2, frame, [])))
+  for (let i = 0; i < 120; i++) guest.advance(STEP)
+  assert.ok(guest.stalled)
+  assert.ok(guest.read().players[0].z >= 10 - 5.55 * 10 * STEP - 0.001)
+  assert.ok(guest.read().players[2].z >= 0.294)
+  assert.equal(guest.read().tick, 2)
+})

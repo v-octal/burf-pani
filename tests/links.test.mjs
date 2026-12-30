@@ -45,3 +45,10 @@ test('wrong, broken and oversized links are rejected before joining', () => {
   assert.throws(() => linkCode('#reply=malformed', 'reply'))
   assert.throws(() => readCode(linkCode(gameLink(page, reply, true), 'reply'), 'reply', 'b'.repeat(24)))
 })
+
+test('release-tagged invitations bypass stale game caches without forwarding unrelated parameters', () => {
+  const link = gameLink(page + '?v=abc4567&name=private', invite, true)
+  assert.equal(new URL(link).search, '?v=abc4567')
+  assert.equal(linkCode(link, 'invite'), invite)
+  assert.equal(new URL(gameLink(page + '?v=private', invite, true)).search, '')
+})

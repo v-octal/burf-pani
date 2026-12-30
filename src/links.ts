@@ -21,7 +21,11 @@ export function gameLink(page: string, code: string, internet: boolean) {
     .replaceAll('/', '_')
     .replace(/=+$/, '')
   const action = kind === 'reply' ? 'reply' : internet ? 'join' : 'lan'
-  return base + '#' + action + '=' + key + '.' + bytes.length.toString(36) + '.' + compressed
+  // Carry a release tag through an invite so both peers bypass cached
+  // builds together. Never forward other query parameters or local paths.
+  const version = url.searchParams.get('v')
+  const tag = version && /^[a-f0-9]{7,12}$/.test(version) ? '?v=' + version : ''
+  return base + tag + '#' + action + '=' + key + '.' + bytes.length.toString(36) + '.' + compressed
 }
 
 export function linkCode(raw: string, kind: Kind) {

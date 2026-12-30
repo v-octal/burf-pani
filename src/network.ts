@@ -2,6 +2,8 @@ import {
   LocalHost,
   initial,
   movePlayer,
+  coast,
+  clamp,
   STEP,
   DURATION,
   type Player,
@@ -156,6 +158,9 @@ export class GuestMatch implements Session {
   private current: Frame
   private target: Frame
   private poseTick = 0
+  private samples: Frame[] = []
+  private inputOffset?: number
+
   private fast: boolean
   private input: Command = idle
   private last: Command = idle
@@ -169,7 +174,14 @@ export class GuestMatch implements Session {
   private correction = { x: 0, y: 0, z: 0 }
   private sinceUpdate = 0
   private lastAck = 0
+  private repeatChange = false
   responseMs = 0
+  updatesPerSecond = 0
+  private sampleTime = 0
+  private updates = 0
+  get legacy() {
+    return !this.fast
+  }
   get stalled() {
     return this.sinceUpdate > 0.6
   }
@@ -187,6 +199,7 @@ export class GuestMatch implements Session {
     this.fast = fast
     this.current = this.target = initial(lead, teams)
     this.predicted = { ...this.current.players[id] }
+    this.samples.push(this.target)
   }
   send(_id: number, input: Command) {
     const { x, z, sprint, jump } = input
@@ -197,7 +210,10 @@ export class GuestMatch implements Session {
   private transmit(input: Command, seq?: number) {
     const { x, z, sprint, jump } = input
     const changed = x !== this.last.x || z !== this.last.z || sprint !== this.last.sprint
-    if (!changed && !jump && this.elapsed < (this.fast ? 0.049 : 0.2)) return
+    // Repeat a changed direction (especially key-up) on the next tick.
+    // Losing it shouldn't leave the host moving for an entire heartbeat.
+    if (!changed && !jump && !this.repeatChange && this.elapsed < (this.fast ? 0.049 : 0.2)) return
+    this.repeatChange = this.fast && changed
     this.last = input
     this.elapsed = 0
     const packet = JSON.stringify({ round: this.round, x, z, sprint, jump, seq })
@@ -268,14 +284,21 @@ export class GuestMatch implements Session {
       return
     this.ack = ack
     if (ack[0] > this.lastAck) {
+      // A late packet changes the apparent clock offset even during a
+      // straight run. Follow drift gradually, resetting after a long stall.
+      const offset = frame.tick - ack[0] - ack[1]
+      const old = this.inputOffset ?? offset
+      this.inputOffset = Math.abs(old - offset) > 18 ? offset : old + clamp((offset - old) * 0.1, -0.35, 0.35)
       const ms = (this.seq - ack[0] + 1) * STEP * 1000
       this.responseMs = this.responseMs ? 0.85 * this.responseMs + 0.15 * ms : ms
       this.lastAck = ack[0]
     }
+    this.updates++
     this.sinceUpdate = 0
     this.target = frame
-    // Limit how far behind the renderer can fall after a network stall.
-    this.poseTick = Math.max(this.poseTick, frame.tick - 6)
+    this.samples.push(frame)
+    if (this.samples.length > 8) this.samples.shift()
+    if (this.poseTick === 0 || frame.tick - this.poseTick > 12) this.poseTick = Math.max(0, frame.tick - 3)
   }
   // Start from the host's position and replay only the movement it hasn't
   // simulated yet. Keep visual corrections separate from collision physics.
@@ -285,12 +308,28 @@ export class GuestMatch implements Session {
     const p = { ...source, vault: source.vault && { ...source.vault } }
     this.predicted = p
     const [seq, held] = this.ack
-    for (const c of this.history) if (c.seq > seq + held) movePlayer(p, c)
+    const through = seq ? this.target.tick - Math.round(this.inputOffset ?? 0) : 0
+    // Use the exact acknowledgement during jumps, vaults and direction
+    // changes. Only an uninterrupted run is safe to extend across jitter.
+    const steady =
+      p.moving > 0 &&
+      !p.vault &&
+      p.y === 0 &&
+      this.history.every(
+        (c) =>
+          c.seq < Math.min(through, seq) ||
+          (!c.jump && c.x === this.input.x && c.z === this.input.z && c.sprint === this.input.sprint),
+      )
+    for (const c of this.history) {
+      if (c.seq <= (steady ? through : seq + held)) continue
+      if (c.seq <= seq) coast(p, STEP)
+      else movePlayer(p, c)
+    }
     const x = previous.x - p.x,
       y = previous.y - p.y,
       z = previous.z - p.z
     this.correction =
-      p.frozen || previous.frozen || Math.hypot(x, y, z) > 1.5 ? { x: 0, y: 0, z: 0 } : { x, y, z }
+      p.frozen || previous.frozen || Math.hypot(x, y, z) > 3 ? { x: 0, y: 0, z: 0 } : { x, y, z }
   }
   private predict(seconds: number) {
     if (this.current.tick !== this.target.tick) this.reconcile()
@@ -306,14 +345,25 @@ export class GuestMatch implements Session {
       if (!this.stalled) movePlayer(this.predicted, cmd)
     }
     const c = this.correction
-    const decay = Math.exp(-seconds * 16)
+    // Limit horizontal correction speed so normal network jitter cannot
+    // reverse the camera or turn one running step into a sudden lunge.
+    const distance = Math.hypot(c.x, c.z)
+    const decay = Math.max(
+      Math.exp(-seconds * 16),
+      distance ? 1 - (seconds * Math.max(1.1, distance * 4)) / distance : 0,
+    )
     c.x *= decay
-    c.y *= decay
+    c.y *= Math.exp(-seconds * 16)
     c.z *= decay
     const p = this.predicted
     return { ...p, x: p.x + c.x, y: Math.max(0, p.y + c.y), z: p.z + c.z }
   }
   advance(seconds: number) {
+    this.sampleTime += seconds
+    if (this.sampleTime >= 1) {
+      this.updatesPerSecond = Math.round(this.updates / this.sampleTime)
+      this.updates = this.sampleTime = 0
+    }
     this.sinceUpdate += seconds
     if (this.target.winner) {
       this.current = this.target
@@ -321,25 +371,39 @@ export class GuestMatch implements Session {
     }
     if (!this.fast) this.elapsed += seconds
     const local = this.fast ? this.predict(seconds) : undefined
-    // A small cushion smooths bursts of remote poses. Advance according to
-    // simulation time so a late snapshot doesn't restart a fixed-duration tween.
+    // Render remote poses on a continuous timeline. A burst of updates
+    // supplies samples along that timeline instead of resetting the tween.
     const gap = this.target.tick - this.poseTick
-    if (!gap && !local) return
-    const rate = !this.fast ? 1 : gap > 4 ? 1.25 : gap < 2 && this.sinceUpdate < 3 * STEP ? 0.75 : 1
-    const t = gap ? Math.min(1, (seconds * rate) / (STEP * gap)) : 1
-    this.poseTick += gap * t
-    const players = this.target.players.map((p, i) => {
+    const rate = !this.fast ? 1 : gap < -3 ? 0.8 : 1 + clamp((gap - 2) * 0.015, -0.06, 0.06)
+    this.poseTick = Math.min(this.target.tick + (this.fast ? 10 : 0), this.poseTick + (seconds * rate) / STEP)
+    while (this.samples.length > 1 && this.samples[1].tick <= this.poseTick) this.samples.shift()
+    const [a, b] = this.samples
+    const t = b ? clamp((this.poseTick - a.tick) / (b.tick - a.tick), 0, 1) : 0
+    const players = this.target.players.map((latest, i) => {
       if (i === this.localId && local) return local
-      if (t === 1) return p
-      const a = this.current.players[i]
-      const angle = p.yaw - a.yaw
-      return {
-        ...p,
-        x: a.x + (p.x - a.x) * t,
-        y: a.y + (p.y - a.y) * t,
-        z: a.z + (p.z - a.z) * t,
-        yaw: a.yaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * t,
+      if (latest.frozen || this.current.players[i].frozen) return latest
+      const from = a.players[i],
+        to = b?.players[i] ?? from
+      const angle = to.yaw - from.yaw
+      const p = {
+        ...latest,
+        x: from.x + (to.x - from.x) * t,
+        y: from.y + (to.y - from.y) * t,
+        z: from.z + (to.z - from.z) * t,
+        yaw: from.yaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * t,
       }
+      if (!b && this.poseTick > a.tick) {
+        // At most 167 ms of dead reckoning, with normal obstacle collisions.
+        for (let ticks = this.poseTick - a.tick; ticks > 0; ticks--) coast(p, Math.min(ticks, 1) * STEP)
+      }
+      if (this.fast) {
+        const prev = this.current.players[i]
+        const blend = 1 - Math.exp(-seconds * 40)
+        p.x = prev.x + (p.x - prev.x) * blend
+        p.y = prev.y + (p.y - prev.y) * blend
+        p.z = prev.z + (p.z - prev.z) * blend
+      }
+      return p
     })
     this.current = { ...this.target, players }
   }
