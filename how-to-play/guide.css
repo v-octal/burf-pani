@@ -1,0 +1,115 @@
+@import '@fontsource/permanent-marker/latin-400.css';
+@import '@fontsource/kalam/latin-700.css';
+@import '@fontsource-variable/nunito/wght.css';
+:root {
+  --ink: #122667;
+  --red: #bb1928;
+  color: var(--ink);
+  background: repeating-linear-gradient(transparent 0 31px, #415fbd18 31px 32px), #fff9e9;
+  font:
+    550 clamp(17px, 2vw, 19px)/1.68 'Nunito Variable',
+    sans-serif;
+}
+body {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 4rem;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px dashed #12266755;
+  padding-bottom: 1rem;
+}
+a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+.logo,
+.play,
+h1 {
+  font-family: 'Permanent Marker', cursive;
+  font-weight: 400;
+  text-decoration: none;
+}
+.logo {
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  transform: rotate(-4deg);
+}
+.logo span,
+h2 {
+  color: var(--red);
+}
+.play {
+  display: inline-block;
+  padding: 0.3em 1em;
+  transform: rotate(-2deg);
+  background: #ffe52e;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px var(--ink);
+}
+.play:hover {
+  transform: rotate(0);
+}
+h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.2;
+  margin-bottom: 0.25em;
+}
+h2 {
+  font:
+    700 1.65rem/1.15 Kalam,
+    cursive;
+  margin: 1.4em 0 0.4em;
+}
+p {
+  margin: 0.65rem 0 1.2rem;
+}
+img {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 3px 9px #3b261836;
+  border-radius: 0.2rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fffaf1;
+  font-size: 0.93em;
+}
+td,
+th {
+  border: 1px solid #12266733;
+  text-align: left;
+  padding: 0.5em;
+  line-height: 1.4;
+}
+thead {
+  background: var(--ink);
+  color: white;
+}
+strong,
+th {
+  font-weight: 900;
+}
+kbd {
+  font: inherit;
+  font-weight: 800;
+  border: 1px solid;
+  border-bottom-width: 2px;
+  padding: 0 0.25em;
+  border-radius: 0.25em;
+}
+ol {
+  padding-left: 1.5em;
+}
+li {
+  padding-left: 0.3em;
+  margin-bottom: 0.5em;
+}
+li::marker {
+  color: var(--red);
+  font-weight: 900;
+}

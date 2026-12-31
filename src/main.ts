@@ -31,6 +31,9 @@ import { kid, bursts } from './kids.ts'
 import { $, icon, effect, unlock, touch } from './ui.ts'
 
 const canvas = $<HTMLCanvasElement>('#view')
+canvas.addEventListener('webglcontextcreationerror', () => {
+  $('#loadStatus').textContent = 'This game needs WebGL 2. Try a browser with hardware acceleration enabled.'
+})
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
@@ -282,6 +285,7 @@ function show(title: string, html: string, action: string, settings = false) {
   $('#graphicsSettings').hidden = !settings
   $('#cameraSettings').hidden = !settings
   $('#teamSettings').hidden = !settings || mode !== 'lobby'
+  $('#guide').hidden = title !== 'How to play'
   $('#heading').textContent = title
   $('#copy').innerHTML = html
   $('#resume').textContent = action
@@ -982,6 +986,6 @@ async function boot() {
 }
 hud()
 boot().catch((e) => {
-  $('#loading').textContent = String(e)
+  $('#loadStatus').textContent = 'The courtyard could not load. Refresh the page to try again.'
   console.error(e)
 })

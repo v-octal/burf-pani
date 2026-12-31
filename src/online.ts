@@ -1,9 +1,11 @@
+import { site } from './site.ts'
+
 // No account credentials are shipped to browsers. The server returns a private
 // seat token over the socket which only lives in this tab for the current room.
 const endpoint =
   location.port === '8787' && ['localhost', '127.0.0.1'].includes(location.hostname)
     ? 'ws://' + location.host
-    : 'wss://burf-pani.vikas-indiehacking.workers.dev'
+    : site.replace('https:', 'wss:')
 
 export class OnlineRoom {
   code = ''

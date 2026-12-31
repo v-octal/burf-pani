@@ -1,9 +1,11 @@
+import { site, legacyWorker, documentRedirect } from '../src/site.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { validTeams } from '../src/game.ts'
 import { canStart, chaserSeats, choose, type Lobby } from '../src/lobby.ts'
 import { HostedMatch, packState } from '../src/network.ts'
 
 interface Env {
+  ASSETS: Fetcher
   ROOMS: DurableObjectNamespace<GameRoom>
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -14,6 +16,16 @@ function code() {
 export default {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const redirect = documentRedirect(url)
+      if (redirect) return Response.redirect(redirect, 301)
+      if (
+        ['/', '/index.html', '/how-to-play', '/how-to-play/', '/how-to-play/index.html'].includes(
+          url.pathname,
+        )
+      )
+        return env.ASSETS.fetch(request)
+    }
     if (url.pathname === '/health') return Response.json({ game: 'burf-pani', protocol: 1 })
     const route = /^\/v1\/(new|[A-HJ-NP-Z2-9]{6})$/.exec(url.pathname)
     if (!route || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
@@ -21,7 +33,9 @@ export default {
     const origin = request.headers.get('Origin')
     if (
       !origin ||
-      (![url.origin, 'https://v-viii.com', 'https://v-octal.github.io'].includes(origin) &&
+      (![url.origin, site, legacyWorker, 'https://v-viii.com', 'https://v-octal.github.io'].includes(
+        origin,
+      ) &&
         !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
     )
       return new Response('Invalid game origin', { status: 403 })

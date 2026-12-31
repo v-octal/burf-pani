@@ -1,7 +1,7 @@
 import { deflateSync, inflateSync } from 'fflate'
 import { readCode } from './peer.ts'
+import { gamePage } from './site.ts'
 
-const published = 'https://v-viii.com/burf-pani/'
 const limit = 24000
 type Kind = 'invite' | 'reply'
 
@@ -9,10 +9,7 @@ type Kind = 'invite' | 'reply'
 // path or query string, or share the host's local file path.
 export function gameLink(page: string, code: string, internet: boolean) {
   const url = new URL(page)
-  const base =
-    /^https?:$/.test(url.protocol) && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-      ? url.origin + url.pathname
-      : published
+  const base = gamePage(url)
   const kind = code.startsWith('BP2-reply.') ? 'reply' : 'invite'
   const { key, sdp } = readCode(code, kind)
   const bytes = Uint8Array.from(sdp, (c) => c.charCodeAt(0))

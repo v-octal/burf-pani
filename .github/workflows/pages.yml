@@ -26,10 +26,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Prepare the self-contained game for the repository subpath
+      - name: Forward the old game URL and multiplayer invites to burfpani.com
         run: |
           mkdir site
-          cp dist/Burf-Pani.html site/index.html
+          cp scripts/pages-redirect.html site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

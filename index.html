@@ -6,19 +6,76 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
-    <title>Burf Pani · Last Bell</title>
-    <meta name="theme-color" content="#fff8e6" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E❄️%3C/text%3E%3C/svg%3E"
+    <title>Burf Pani – Play Free 3D Freeze Tag Online | Last Bell</title>
+    <meta
+      name="description"
+      content="Play Burf Pani, the playground game of freeze tag, in 3D. Chase friends, call Pani for a rescue or play solo against bots. Free in your browser, no sign-up."
     />
+    <link rel="canonical" href="https://burfpani.com/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#fff8e6" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Burf Pani" />
+    <meta property="og:url" content="https://burfpani.com/" />
+    <meta property="og:title" content="Burf Pani · Last Bell — Play 3D Freeze Tag" />
+    <meta
+      property="og:description"
+      content="Three minutes until the bell. Freeze every runner or rescue your friends in a hand-drawn courtyard. Play solo or share a room code."
+    />
+    <meta property="og:image" content="https://burfpani.com/burf-pani.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The Burf Pani team in the Last Bell courtyard with a teammate frozen in ice."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Burf Pani · Last Bell — Free 3D Freeze Tag" />
+    <meta
+      name="twitter:description"
+      content="Play solo or start a multiplayer room with friends. Can your team stay free until the bell?"
+    />
+    <meta name="twitter:image" content="https://burfpani.com/burf-pani.jpg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://burfpani.com/#site",
+            "name": "Burf Pani",
+            "url": "https://burfpani.com/",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "VideoGame",
+            "@id": "https://burfpani.com/#game",
+            "name": "Burf Pani · Last Bell",
+            "alternateName": ["Burf Pani", "Baraf Pani", "Barf Pani"],
+            "url": "https://burfpani.com/",
+            "isPartOf": { "@id": "https://burfpani.com/#site" },
+            "description": "A free 3D playground game of freeze tag. Play as a chaser or runner in three-minute matches against bots or friends.",
+            "image": "https://burfpani.com/burf-pani.jpg",
+            "inLanguage": "en",
+            "gamePlatform": "Web browser",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any with a WebGL 2 browser",
+            "genre": ["Action", "Freeze tag"],
+            "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <canvas id="view"></canvas>
+    <canvas id="view" aria-label="Burf Pani 3D freeze tag courtyard"></canvas>
     <div id="labels"></div>
     <div id="vignette"></div>
     <header>
-      <div id="brand" role="img" aria-label="Burf Pani"></div>
+      <h1 id="brand"><span>Burf Pani · Last Bell</span></h1>
       <div id="setup">
         <button id="teams" title="Change team sizes" aria-label="Change team sizes">
           <span></span><i data-icon="edit"></i>
@@ -80,8 +137,11 @@
     </div>
     <dialog id="modal" aria-labelledby="heading">
       <div id="standard">
-        <h1 id="heading"></h1>
+        <h2 id="heading"></h2>
         <div id="copy"></div>
+        <a id="guide" href="https://burfpani.com/how-to-play/" target="_blank" rel="noopener"
+          >Read the full Burf Pani guide</a
+        >
         <div id="teamSettings" hidden>
           <div class="teamRow" id="chasers">
             <strong><i data-icon="ice"></i>Chasers</strong>
@@ -111,7 +171,7 @@
         <button id="exit">Back to lobby</button>
       </div>
       <div id="room" hidden>
-        <h1 id="roomTitle">Multiplayer</h1>
+        <h2 id="roomTitle">Multiplayer</h2>
         <p id="roomInfo"></p>
         <div id="onlineMenu" hidden>
           <button class="yellow" id="createOnline">Create online room</button>
@@ -212,7 +272,16 @@
         <button id="roomBack">Back to lobby</button>
       </div>
     </dialog>
-    <div id="loading">Loading courtyard…</div>
+    <main id="loading">
+      <strong>Burf Pani · Last Bell</strong>
+      <p>
+        Play 3D freeze tag online with friends or solo against bots. Freeze every runner, or call Pani and
+        help your team stay free until the bell.
+      </p>
+      <p id="loadStatus" role="status">Loading courtyard…</p>
+      <noscript>Enable JavaScript to play Burf Pani.</noscript>
+      <a href="https://burfpani.com/how-to-play/">How to play Burf Pani</a>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

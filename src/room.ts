@@ -1,3 +1,4 @@
+import { gamePage } from './site.ts'
 import { names, type Session, type TeamSizes } from './game.ts'
 import { HostedMatch, GuestMatch, packState } from './network.ts'
 import { Peer, readCode, validLAN } from './peer.ts'
@@ -201,6 +202,8 @@ export function setupRoom(
   $('#copyRoom').onclick = async () => {
     if (!online) return
     const url = new URL(location.href)
+    if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') url.href = gamePage(url)
+    url.search = ''
     url.hash = 'room=' + online.code
     try {
       await navigator.clipboard.writeText(url.href)

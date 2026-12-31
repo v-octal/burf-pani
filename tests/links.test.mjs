@@ -32,7 +32,7 @@ test('offline and localhost share links target the deployed game without leaking
     'http://127.0.0.1:5173/',
   ]) {
     const link = gameLink(from, invite, true)
-    assert.ok(link.startsWith('https://v-viii.com/burf-pani/#join='))
+    assert.ok(link.startsWith('https://burfpani.com/#join='))
     assert.equal(linkCode(link, 'invite'), invite)
   }
 })

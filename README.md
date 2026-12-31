@@ -10,7 +10,7 @@ For offline play, open `dist/Burf-Pani.html` directly in a WebGL 2 browser. The 
 
 Use Node 22.16 or later. Run `npm ci`, then `npm run dev` and follow the printed URL. Run `npm run build` for a static build in `dist/`. For hosting, serve the contents from the root of a site over HTTP or HTTPS. Each build also regenerates the offline HTML file.
 
-For GitHub Pages, select **GitHub Actions** under **Settings → Pages → Source**. The [Pages workflow](.github/workflows/pages.yml) tests each push to `main` and publishes the standalone game as `index.html` so it works under the repository name. Pages serves the game files. The online backend is deployed separately.
+[burfpani.com](https://burfpani.com/) serves the game and [player guide](https://burfpani.com/how-to-play/). Cloudflare redirects the old workers.dev page and www to the main site. The [Pages workflow](.github/workflows/pages.yml) tests each push to `main` and publishes a redirect for the old GitHub Pages URL, preserving room and direct invite fragments. Deploy the live game separately with `npm run room:deploy`.
 
 Select the team counts at the top of the lobby or open **Settings**. Use the minus and plus buttons to choose 1–4 chasers and 1–8 runners. Pick Denner (chaser) or Runner with the bottom-left button. The counts include your player, and CPU players fill the other seats. The game saves the split locally when browser storage is available. **Reset teams** restores one chaser and five runners.
 
@@ -45,7 +45,7 @@ The minimap rotates with the camera. Yellow is you, red marks other chasers, nav
 
 ## Multiplayer
 
-[Open the game](https://v-viii.com/burf-pani/) or [open the Cloudflare copy](https://burf-pani.vikas-indiehacking.workers.dev/). The ordinary **Play** button starts solo play.
+[Open the game](https://burfpani.com/). The ordinary **Play** button starts solo play.
 
 ### Online rooms
 
@@ -84,7 +84,7 @@ On a shared LAN, the host can open **Having trouble connecting?** and enter thei
 
 Use `npm run build` followed by `npm run room:dev` to run the Worker and matching game locally at http://localhost:8787. Run `npm run test:rooms` in another terminal. Set `GAME_URL` to test a deployed build. The Vite dev client connects to the published backend by default.
 
-For deployment, sign in with `npx wrangler login`, check the account in `npx wrangler whoami`, then run `npm run room:deploy`. This builds the game, deploys the Worker and publishes a copy of the game using Workers Static Assets. The first deployment creates a SQLite-backed Durable Object class. For a fork, set your own workers.dev endpoint in `src/online.ts` and update allowed origins in `worker/index.ts` before building. No credentials belong in the repository.
+For deployment, sign in with `npx wrangler login`, check the account in `npx wrangler whoami`, then run `npm run room:deploy`. This builds the game, deploys the Worker and publishes a copy of the game using Workers Static Assets. The first deployment creates a SQLite-backed Durable Object class. For a fork, update the domain routes in `wrangler.jsonc`, the addresses in `src/site.ts`, the allowed origins in `worker/index.ts`, and the links and search metadata in both pages, the sitemap, robots file and Pages redirect. No credentials belong in the repository.
 
 The [Workers Free limits](https://developers.cloudflare.com/durable-objects/platform/pricing/) are shared across the account. Active rooms consume request and duration quotas. Rooms close when empty and inactive lobbies close after five minutes. No scores, credentials or tick snapshots are written to SQLite. Direct play and solo play still work when the online quota runs out.
 

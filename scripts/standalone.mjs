@@ -6,6 +6,10 @@ const notices = readdirSync('dist/licenses')
   .join('\n\n')
 const html = read('index.html')
   .replace(
+    'href="/favicon.svg"',
+    () => 'href="data:image/svg+xml;base64,' + readFileSync('dist/favicon.svg').toString('base64') + '"',
+  )
+  .replace(
     /<script type="module"[^>]+src="\/(assets\/[^"]+)"><\/script>/,
     (_, path) => '<script type="module">' + read(path).replaceAll('</script', '<\\/script') + '</script>',
   )

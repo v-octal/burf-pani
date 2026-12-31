@@ -1,0 +1,6 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/Burf-Pani
+  X-Robots-Tag: noindex
+/Burf-Pani.html
+  X-Robots-Tag: noindex
