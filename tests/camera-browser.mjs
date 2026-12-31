@@ -36,7 +36,11 @@ try {
     const body = (await source.text()).replace(
       'const scenery = group(scene)',
       `const scenery = group(scene)
-       window.streetBounds = () => scenery.children.map(side => new T.Box3().setFromObject(side, true))`,
+       window.streetBounds = () => scenery.children.map(side => new T.Box3().setFromObject(side, true))
+       window.curbDepths = (x, z) => {
+         const ray = new T.Raycaster(new T.Vector3(0.23, 0.09, 0.23), new T.Vector3(x, 0, z))
+         return ray.intersectObject(paving).map(hit => hit.distance)
+       }`,
     )
     await route.fulfill({ response: source, body })
   })
@@ -49,6 +53,20 @@ try {
   const clearance = [-sides[0].max.z - Z, -sides[1].max.x - X, sides[2].min.z - Z, sides[3].min.x - X]
   console.log('Street clearance', clearance)
   for (const gap of clearance) assert.ok(gap >= boom + 0.2, 'Scenery intersects camera orbit at ' + gap)
+  // At ankle height the first hit must be the striped face alone. A
+  // coincident sidewalk face won the depth test on alternating frames.
+  for (const [x, z] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const depths = await page.evaluate(([x, z]) => window.curbDepths(x, z), [x, z])
+    assert.ok(
+      depths.length > 0 && depths.slice(1).every((d) => d - depths[0] > 0.01),
+      'Overlapping curb faces in direction ' + [x, z] + ' at ' + depths,
+    )
+  }
   async function view(name, x, z, yaw = 0, pitch = 0, first = false) {
     await page.evaluate(
       ({ x, z, yaw, pitch }) => {

@@ -1154,17 +1154,23 @@ export function courtyard(scene: T.Scene) {
       const span = halfWidth + (i % 2 ? start : end)
       box(curb, color, 0, height / 2, 0.65 - (start + end) / 2, 2 * span, height, end - start)
     }
-    const inner = 2.55,
+    // The sidewalk starts behind the stripes. Sharing their front plane
+    // makes the two materials fight for the same pixels as the camera moves.
+    const curbFront = 0.36,
+      curbDepth = 0.2,
+      curbBack = curbFront + curbDepth,
+      inner = 2.55,
       outer = boom + 0.25
-    strip('#c4a087', 0.36, inner, 0.15)
+    strip('#c4a087', curbBack, inner, 0.15)
     strip('#817580', inner, outer, 0.04)
     strip('#d8b094', outer, boom + 6, 0.15)
     const lane = 0.65 - (inner + outer) / 2
     for (let j = -halfWidth; j <= halfWidth; j += 3) box(curb, '#ffdc93', j, 0.046, lane, 1.46, 0.012, 0.105)
     const blocks = 2 * halfWidth + 1
-    const width = (2 * (halfWidth + (i % 2 ? 0.36 : 0.56))) / blocks
+    const width = (2 * (halfWidth + (i % 2 ? curbFront : curbBack))) / blocks
+    const center = 0.65 - (curbFront + curbBack) / 2
     for (let j = -halfWidth; j <= halfWidth; j++)
-      box(curb, j % 2 ? '#474253' : '#fff0cd', j * width, 0.085, 0.19, width, 0.17, 0.2)
+      box(curb, j % 2 ? '#474253' : '#fff0cd', j * width, 0.085, center, width, 0.17, curbDepth)
     for (const x of i === 0 ? [-22, 21] : [-20, -6, 17]) {
       const t = group(edge, x, 0, -0.9)
       tree(t, 0.71 + rand() * 0.423, 31)
