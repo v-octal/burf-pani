@@ -23,7 +23,7 @@ export const guides = {
     label: 'Tips and tricks',
     title: 'Burf Pani Tips for Runners and Chasers – Sprint, Vault and Rescue',
     description:
-      'Time a Pani rescue, cut off a runner and save stamina for a vault. Try these tactics in the Last Bell courtyard with bots or friends.',
+      'Time a Pani rescue, cut off a runner and save stamina for a vault. Try these tactics in the school courtyard with bots or friends.',
   },
   '/faq/': {
     label: 'FAQ',
@@ -34,9 +34,9 @@ export const guides = {
   },
   '/about/': {
     label: 'About',
-    title: 'About Burf Pani · Last Bell – From Playground to Browser',
+    title: 'About Burf Pani – From Playground to Browser',
     description:
-      'Explore the hand-drawn courtyard, the rescue mechanic and the technology behind Last Bell, a browser adaptation of the Indian game Baraf Pani.',
+      'Explore the hand-drawn courtyard, the rescue mechanic and the technology behind Burf Pani, a browser adaptation of the Indian game Baraf Pani.',
     type: 'AboutPage',
   },
 }
@@ -94,7 +94,7 @@ export function renderGuide(path, body) {
     description,
     inLanguage: 'en',
     isPartOf: { '@id': site + '/#site' },
-    about: { '@id': site + '/#game', '@type': 'VideoGame', name: 'Burf Pani · Last Bell', url: site + '/' },
+    about: { '@id': site + '/#game', '@type': 'VideoGame', name: 'Burf Pani', url: site + '/' },
     breadcrumb: {
       '@type': 'BreadcrumbList',
       itemListElement: [
@@ -139,7 +139,7 @@ export function renderGuide(path, body) {
     <meta property="og:image" content="${site}/burf-pani.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The Last Bell courtyard with a runner frozen in ice." />
+    <meta property="og:image:alt" content="The school courtyard with a runner frozen in ice." />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">${JSON.stringify(page).replaceAll('<', '\\u003c')}</script>
   </head>

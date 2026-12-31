@@ -69,7 +69,7 @@ export function sharing(message: (text: string, error?: boolean) => void) {
   share.onclick = async () => {
     const url = link.value
     try {
-      await navigator.share({ title: 'Burf Pani · Last Bell', url })
+      await navigator.share({ title: 'Burf Pani', url })
     } catch (err) {
       if (link.value === url && !(err instanceof Error && err.name === 'AbortError'))
         message('Sharing is unavailable. Use Copy link instead.')

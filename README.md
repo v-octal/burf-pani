@@ -1,10 +1,10 @@
-# Burf Pani · Last Bell
+# Burf Pani
 
 A 3D browser freeze-tag match for 2–12 characters. Play solo against the CPU, join an online room or invite friends over WebRTC. A WebGL 2 browser is required. Solo play and direct connections run entirely in the browser. Online rooms use Cloudflare Workers. The client needs no account or API keys.
 
 [Play Burf Pani](https://burfpani.com/) · [How to play](https://burfpani.com/how-to-play/) · [Multiplayer rooms](https://burfpani.com/multiplayer/) · [Tips](https://burfpani.com/tips-and-tricks/) · [FAQ](https://burfpani.com/faq/)
 
-![Last Bell courtyard and role picker](docs/last-bell.jpg)
+![Burf Pani courtyard and role picker](docs/burf-pani.jpg)
 
 ## Play and develop
 
@@ -12,7 +12,7 @@ For offline play, open `dist/Burf-Pani.html` directly in a WebGL 2 browser. The 
 
 Use Node 22.16 or later. Run `npm ci`, then `npm run dev` and follow the printed URL. Run `npm run build` for a static build in `dist/`. For hosting, serve the contents from the root of a site over HTTP or HTTPS. Each build also regenerates the offline HTML file.
 
-Read about [the playground game](https://burfpani.com/baraf-pani/) and [the making of Last Bell](https://burfpani.com/about/). Vite builds the six guides from HTML fragments using `scripts/guides.mjs`. All guide content, navigation and structured data are available without JavaScript.
+Read about [the playground game](https://burfpani.com/baraf-pani/) and [the making of Burf Pani](https://burfpani.com/about/). Vite builds the six guides from HTML fragments using `scripts/guides.mjs`. All guide content, navigation and structured data are available without JavaScript.
 
 Cloudflare redirects the old workers.dev page and www to the main site. The [Pages workflow](.github/workflows/pages.yml) tests each push to `main` and publishes a redirect for the old GitHub Pages URL, preserving room and direct invite fragments. Deploy the live game separately with `npm run room:deploy`.
 
@@ -41,11 +41,11 @@ Open **Graphics** in Settings or the pause menu to see frame rate. **Auto** upda
 
 When frozen, call for Pani to alert your teammates for four seconds. A pulsing ring on the minimap marks the caller. A CPU runner will try to help when safe. A human teammate can choose to respond. Every save takes 0.95 seconds beside the ice. In solo play you can switch to a free CPU runner and come back for the rescue yourself. The new runner retains their stamina. Your personal rescue count follows you across switches.
 
-![Vaulting a fruit crate](docs/last-bell-crates.jpg)
+![Vaulting a fruit crate](docs/burf-pani-crates.jpg)
 
 The minimap rotates with the camera. Yellow is you, red marks other chasers, navy marks free runners, and blue marks frozen runners. A yellow arrow points toward an off-screen runner when you're chasing. As a runner, look for the blue rescue arrow and the red warning when the nearest chaser gets close.
 
-![A third-person match as a runner in Last Bell](docs/last-bell-match.jpg)
+![A third-person match as a runner in Burf Pani](docs/burf-pani-match.jpg)
 
 ## Multiplayer
 
