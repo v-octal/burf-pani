@@ -178,9 +178,9 @@ function ground(g: Parent) {
   }
   floor.receiveShadow = true
   g.add(floor)
-  // Pavement continues under the shops when looking in from outside a boundary.
+  // Continue the pavement under the shopfronts, including the angled homes.
   const pavement = new T.Mesh(
-    new T.PlaneGeometry(2 * X + 22, 2 * Z + 22),
+    new T.PlaneGeometry(2 * (X + boom + 8), 2 * (Z + boom + 8)),
     new T.MeshLambertMaterial({ color: '#c4a087' }),
   )
   pavement.position.y = -0.02
@@ -1009,7 +1009,7 @@ export function courtyard(scene: T.Scene) {
   const floor = ground(scene)
   paperGliders(scene)
   const scenery = group(scene)
-  const park = group(scenery)
+  const park = group(scene)
   const paving = group(scene)
   const obstacles: {
     paint: T.MeshLambertMaterial
@@ -1128,20 +1128,43 @@ export function courtyard(scene: T.Scene) {
     // Continue the street with two shorter corner houses so the shops
     // and windows stay at a familiar scale when the courtyard grows.
     for (const end of [-1, 1]) building(houses, end * 3 * 9.08, 9.03, 20 + 2 * i + Number(end > 0))
-    const frontage = (halfWidth + 3) / (3.5 * 9.08)
-    houses.scale.x = frontage
-    if (i === 0)
-      lobbyProps.push((staged) => {
-        // Bring the homes into the title composition, leaving the match perimeter clear.
-        houses.position.z = staged ? Z - 10.61 : -1.6
-        houses.scale.set(staged ? 0.879 : frontage, staged ? 0.929 : 1, 1)
-      })
+    // Leave the whole camera orbit clear, even with the player against the curb
+    // looking straight back into the court. The angled row projects farther out.
+    const setback = boom + (i === 0 ? 2.8 : 0)
+    const utilities = group(edge)
+    const street = (staged: boolean) => {
+      const distance = staged ? 0 : setback
+      houses.position.z = -distance
+      houses.scale.set((halfWidth + distance + 3) / (3.5 * 9.08), 1, 1)
+      utilities.position.z = staged ? 0 : -boom
+      if (staged && i === 0) {
+        houses.position.z = Z - 10.61
+        houses.scale.set(0.879, 0.929, 1)
+      }
+    }
+    street(false)
+    lobbyProps.push(street)
+
     const curb = group(paving)
     curb.rotation.y = side.rotation.y
     curb.translateZ(edge.position.z)
-    box(curb, '#c4a087', 0, 0.13, -0.86, 2 * halfWidth + 3, 0.26, 2.14)
-    for (let j = -halfWidth - 1; j <= halfWidth + 1; j++)
-      box(curb, j % 2 ? '#474253' : '#fff0cd', j, 0.14, 0.19, 1, 0.27, 0.2)
+    // The two long strips include the corners. The other pair ends flush
+    // against them, so their top faces never overlap or flicker.
+    function strip(color: string, start: number, end: number, height: number) {
+      const span = halfWidth + (i % 2 ? start : end)
+      box(curb, color, 0, height / 2, 0.65 - (start + end) / 2, 2 * span, height, end - start)
+    }
+    const inner = 2.55,
+      outer = boom + 0.25
+    strip('#c4a087', 0.36, inner, 0.15)
+    strip('#817580', inner, outer, 0.04)
+    strip('#d8b094', outer, boom + 6, 0.15)
+    const lane = 0.65 - (inner + outer) / 2
+    for (let j = -halfWidth; j <= halfWidth; j += 3) box(curb, '#ffdc93', j, 0.046, lane, 1.46, 0.012, 0.105)
+    const blocks = 2 * halfWidth + 1
+    const width = (2 * (halfWidth + (i % 2 ? 0.36 : 0.56))) / blocks
+    for (let j = -halfWidth; j <= halfWidth; j++)
+      box(curb, j % 2 ? '#474253' : '#fff0cd', j * width, 0.085, 0.19, width, 0.17, 0.2)
     for (const x of i === 0 ? [-22, 21] : [-20, -6, 17]) {
       const t = group(edge, x, 0, -0.9)
       tree(t, 0.71 + rand() * 0.423, 31)
@@ -1151,26 +1174,28 @@ export function courtyard(scene: T.Scene) {
         lobbyProps.push((staged) => {
           t.visible = !staged
         })
-      fadeable(t, 2.4, 2.4, true)
+      // Account for the canopy when the camera passes just beside the trunk.
+      fadeable(t, 3.5, 3.5, true)
     }
     for (const x of [-9, 9]) {
-      cyl(edge, '#64505a', x, 4, -0.19, 0.096, 8, 0.14)
-      box(edge, dark, x, 7.67, -0.17, 1.17, 0.12, 0.12)
+      cyl(utilities, '#64505a', x, 4, -0.19, 0.096, 8, 0.14)
+      box(utilities, dark, x, 7.67, -0.17, 1.17, 0.12, 0.12)
     }
-    const segments = Math.ceil((halfWidth + 1) / 1.5)
+    const segments = Math.ceil((halfWidth + boom + 3) / 1.5)
     for (let j = -segments; j < segments; j++) {
       const h = (n: number) => 7.57 - 1.45 * Math.abs(Math.cos(n * 0.26))
       for (const offset of [0, 0.36])
-        rod(edge, dark, [j * 1.5, h(j) + offset, 0], [(j + 1) * 1.5, h(j + 1) + offset, 0], 0.024)
+        rod(utilities, dark, [j * 1.5, h(j) + offset, 0], [(j + 1) * 1.5, h(j + 1) + offset, 0], 0.024)
     }
-    batch(edge)
+    batch(utilities)
   }
   garland(park, -4, 14.6, 2.7, -0.18)
   garland(park, -8.6, 8.86, 3.33, 0.14)
   garland(park, 11, 10, 2.4, 0.24)
   batch(park).castShadow = false
   batch(paving)
-  const cutaway = installCutaway(scenery)
+  installSceneryPaint(scenery)
+  const cutaway = installSceneryPaint(park, true)
   let wasStaged = false,
     wasPortrait = false
   return (active: boolean, camera: T.Camera, player: { x: number; z: number }, staged: boolean) => {
@@ -1208,9 +1233,9 @@ export function courtyard(scene: T.Scene) {
   }
 }
 
-// Cut away foreground scenery in camera space. This works on the merged buildings,
-// props, leaves and wires without disturbing shadows or the shared character paint.
-function installCutaway(scenery: T.Group) {
+// Only the overhead garlands can cross the camera arm. A depth cut on
+// buildings would slice through the walls when looking along a sideline.
+function installSceneryPaint(scenery: T.Group, cutaway = false) {
   const enabled = { value: false }
   const materials = new Map<T.Material, T.Material>()
   scenery.traverse((obj) => {
@@ -1218,14 +1243,16 @@ function installCutaway(scenery: T.Group) {
     const original = obj.material
     if (!materials.has(original)) {
       const copy = original.clone() as T.Material
+      copy.customProgramCacheKey = () => (cutaway ? 'garlands' : 'street')
       copy.onBeforeCompile = (shader) => {
-        shader.uniforms.cutaway = enabled
-        shader.uniforms.armLength = { value: boom }
-        shader.fragmentShader =
-          'uniform bool cutaway; uniform float armLength;\n' +
-          shader.fragmentShader.replace(
-            '#include <clipping_planes_fragment>',
-            `
+        if (cutaway) {
+          shader.uniforms.cutaway = enabled
+          shader.uniforms.armLength = { value: boom }
+          shader.fragmentShader =
+            'uniform bool cutaway; uniform float armLength;\n' +
+            shader.fragmentShader.replace(
+              '#include <clipping_planes_fragment>',
+              `
           #include <clipping_planes_fragment>
           if (cutaway) {
             // Perspective depth in world units. Dither only the transition band.
@@ -1237,8 +1264,8 @@ function installCutaway(scenery: T.Group) {
             }
           }
         `,
-          )
-
+            )
+        }
         // Flat shop signs have no lit view-position varying.
         if (!(original instanceof T.MeshLambertMaterial)) return
         shader.fragmentShader = shader.fragmentShader.replace(

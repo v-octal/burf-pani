@@ -1,3 +1,4 @@
+import { boom } from '../src/camera.ts'
 import { X, Z } from '../src/game.ts'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -28,10 +29,26 @@ try {
    `,
     })
   })
+  // Read the actual transformed surfaces after the lobby switches to match
+  // layout. Checking the projected jersey alone misses sliced side walls.
+  await page.route('**/src/world.ts*', async (route) => {
+    const source = await route.fetch()
+    const body = (await source.text()).replace(
+      'const scenery = group(scene)',
+      `const scenery = group(scene)
+       window.streetBounds = () => scenery.children.map(side => new T.Box3().setFromObject(side, true))`,
+    )
+    await route.fulfill({ response: source, body })
+  })
   await page.goto('http://127.0.0.1:5173')
   await page.locator('#loading').waitFor({ state: 'hidden' })
   await page.locator('#play').click()
   await page.waitForTimeout(1250)
+  const sides = await page.evaluate(() => window.streetBounds())
+  assert.equal(sides.length, 4)
+  const clearance = [-sides[0].max.z - Z, -sides[1].max.x - X, sides[2].min.z - Z, sides[3].min.x - X]
+  console.log('Street clearance', clearance)
+  for (const gap of clearance) assert.ok(gap >= boom + 0.2, 'Scenery intersects camera orbit at ' + gap)
   async function view(name, x, z, yaw = 0, pitch = 0, first = false) {
     await page.evaluate(
       ({ x, z, yaw, pitch }) => {
@@ -40,7 +57,9 @@ try {
         const movementY = Math.round(((window.tilt || 0) - pitch) / 0.0031)
         window.angle = (window.angle || 0) - movementX * 0.0034
         window.tilt = (window.tilt || 0) - movementY * 0.0031
-        document.dispatchEvent(new MouseEvent('mousemove', { movementX, movementY }))
+        document
+          .querySelector('#view')
+          .dispatchEvent(new MouseEvent('mousemove', { movementX, movementY, bubbles: true, buttons: 1 }))
       },
       { x, z, yaw, pitch },
     )
@@ -74,10 +93,19 @@ try {
   await view('tree', -13, 3.35)
   await view('cart', 10, 3.65)
   await view('corner', X, Z, Math.PI / 4)
+  await view('north-corner', -X, -Z, (-3 * Math.PI) / 4, -0.7)
+  await view('shopfront', X, 0, Math.PI / 2, 0.55)
+  await view('sideline', X, 0)
+  await view('west-tree', -X, -20, -Math.PI / 2)
+  await view('east-tree', X, -17, Math.PI / 2)
+  await view('pole', -X, 9, -Math.PI / 2, 0.5)
+  await view('southwest', -X, Z, -Math.PI / 4)
+  await view('northeast', X, -Z, (3 * Math.PI) / 4)
   await view('canopy', 13, -12, 0, -0.74)
   await view('up', -9.5, -8.6, 0, 0.55)
   await view('side', X - 0.1, -7, 0.39, 0)
   await page.keyboard.press('v')
+  await view('first-edge', X, 8, -Math.PI / 2, 0, true)
   await page.keyboard.press('v')
   await view('switch', -2, 2)
   if (process.argv.includes('--tour')) {
