@@ -48,7 +48,7 @@ try {
   assert.equal(await page.locator('#teams span').textContent(), '1 Chaser · 1 Runner')
   await tap('#role button')
   await tap('#play')
-  assert.ok(await page.locator('#sprint').isHidden())
+  assert.ok(await page.locator('#sprint').isVisible())
   assert.equal(await page.locator('#score span').textContent(), '0 / 1')
   await shot('duel')
   await page.locator('dialog').waitFor({ timeout: 30000 })

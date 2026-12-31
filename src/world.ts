@@ -58,14 +58,36 @@ function ground(g: Parent) {
       c.lineTo(x + rand() * 41, y - rand() * 20)
       c.stroke()
     }
-    for (let y = 12; y < 2048; y += 31) {
+    for (let y = 12; y < 2048; y += (31 * 37) / (2 * Z + 3)) {
       c.fillStyle = '#455bbeb3'
       c.fillRect(0, y, 2048, 1.43)
     }
-    for (const x of [186, 194, 1854, 1862]) {
+    // The outside running lane follows the two red margins of the notebook.
+    for (const x of [148, 156, 1892, 1900]) {
       c.fillStyle = '#ec42639a'
       c.fillRect(x, 0, 2.1, 2048)
     }
+    // Rounding the corners and marking strides gives the far side a readable
+    // scale even in first person. Paint directly onto the paper texture.
+    c.save()
+    c.strokeStyle = '#c63f4180'
+    c.lineWidth = 3
+    for (const inset of [67, 133]) {
+      c.beginPath()
+      c.roundRect(inset, inset, 2048 - 2 * inset, 2048 - 2 * inset, 320 - inset)
+      c.stroke()
+    }
+    c.translate(1024, 1024)
+    for (let side = 0; side < 4; side++) {
+      c.rotate(Math.PI / 2)
+      c.beginPath()
+      for (let j = -8; j <= 8; j++) {
+        c.moveTo(j * 84, -957)
+        c.lineTo(j * 84, j % 4 ? -943 : -891)
+      }
+      c.stroke()
+    }
+    c.restore()
     for (let i = 0; i < 70; i++) {
       const x = rand() * 2048,
         y = rand() * 2048
@@ -95,6 +117,7 @@ function ground(g: Parent) {
       c.save()
       c.translate(x, y)
       c.rotate(angle)
+      c.scale(0.76, 0.76)
       c.font = '700 30px Kalam'
       c.textAlign = 'center'
       let n = 1
@@ -757,7 +780,7 @@ function trailingPlant(p: Parent, x: number, y: number, z: number) {
 const walls = ['#ecb578', '#ffb6a3', '#f4c6b3', '#f7bf8e', '#fad687', '#e78a73', '#b8c7b3']
 function building(g: Parent, x: number, w: number, id: number) {
   const p = group(g, x, 0, -2 - rand() * 0.7)
-  const levels = id === 1 || id === 3 || id === 4 ? 3 : id === 2 ? 2 : 2 + (id % 3) + (id % 2),
+  const levels = id >= 20 ? 2 : id === 1 || id === 3 || id === 4 ? 3 : id === 2 ? 2 : 2 + (id % 3) + (id % 2),
     h = levels * 3.25
   const wall = walls[id % walls.length]
   const hasBalcony = (floor: number) =>
@@ -967,7 +990,7 @@ export function courtyard(scene: T.Scene) {
   fill.position.set(-0.4, 0.63, 9)
   scene.add(fill)
   const sun = new T.DirectionalLight('#fff0d2', 4.45)
-  sun.position.copy(sunlight).multiplyScalar(41)
+  sun.position.copy(sunlight).multiplyScalar(52)
   sun.castShadow = true
   const courtSpan = Math.ceil(Math.hypot(X, Z)) + 3
   Object.assign(sun.shadow.camera, {
@@ -976,7 +999,7 @@ export function courtyard(scene: T.Scene) {
     bottom: -courtSpan,
     top: courtSpan,
     near: 0.2,
-    far: 80,
+    far: 105,
   })
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.radius = 1.767
@@ -1029,6 +1052,7 @@ export function courtyard(scene: T.Scene) {
     obstacles.push({ paint, x, z, w, d, margin })
   }
   const lobbyProps: ((staged: boolean, portrait: boolean) => void)[] = []
+  const featured = new Set<string>()
   for (const [kind, x, z, w, d] of props) {
     const g = group(scene, x, 0, z)
     shade(g, 0, 0, w * 2, d * 2)
@@ -1041,9 +1065,10 @@ export function courtyard(scene: T.Scene) {
     }
     if (kind === 'bench') for (const sx of [-1, 1]) shade(g, sx * 1.34, 0, 0.746, 1.612)
     // Arrange the diorama for the title. Restore the exact simulation transforms on Play.
+    const titleProp = (kind === 'auto' || kind === 'cart') && !featured.has(kind)
+    if (titleProp) featured.add(kind)
     lobbyProps.push((staged, portrait) => {
-      g.visible =
-        !staged || kind === 'tree' || (kind === 'auto' && x === -6.9) || (kind === 'cart' && x === 7)
+      g.visible = !staged || kind === 'tree' || titleProp
       if (!g.visible) return
       g.position.set(x, 0, z)
       g.rotation.y = 0
@@ -1062,7 +1087,7 @@ export function courtyard(scene: T.Scene) {
           g.position.set(25, 0, -11)
           g.scale.setScalar(0.89)
         }
-        if (kind === 'tree' && x === -10) {
+        if (kind === 'tree' && z > 0) {
           g.position.set(-5.725, 0, 3.055)
           g.scale.setScalar(0.942)
         }
@@ -1100,7 +1125,10 @@ export function courtyard(scene: T.Scene) {
     const edge = group(side, 0, 0, -(i % 2 ? X : Z) - 0.65)
     const houses = group(edge)
     for (let j = -2; j <= 2; j++) building(houses, j * 9.08, 9.03, i * 5 + j + 2)
-    const frontage = (halfWidth + 3) / (2.5 * 9.08)
+    // Continue the street with two shorter corner houses so the shops
+    // and windows stay at a familiar scale when the courtyard grows.
+    for (const end of [-1, 1]) building(houses, end * 3 * 9.08, 9.03, 20 + 2 * i + Number(end > 0))
+    const frontage = (halfWidth + 3) / (3.5 * 9.08)
     houses.scale.x = frontage
     if (i === 0)
       lobbyProps.push((staged) => {
@@ -1114,7 +1142,7 @@ export function courtyard(scene: T.Scene) {
     box(curb, '#c4a087', 0, 0.13, -0.86, 2 * halfWidth + 3, 0.26, 2.14)
     for (let j = -halfWidth - 1; j <= halfWidth + 1; j++)
       box(curb, j % 2 ? '#474253' : '#fff0cd', j, 0.14, 0.19, 1, 0.27, 0.2)
-    for (const x of i === 0 ? [-19, 18] : [-17, -4, 14]) {
+    for (const x of i === 0 ? [-22, 21] : [-20, -6, 17]) {
       const t = group(edge, x, 0, -0.9)
       tree(t, 0.71 + rand() * 0.423, 31)
       scene.attach(t)

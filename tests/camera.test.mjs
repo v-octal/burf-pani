@@ -13,8 +13,8 @@ test('full orbits keep the entire player visible at corners and beside obstacles
     [X, Z],
     [-X, -Z],
     [-6, 7.65],
-    [7, 2.65],
-    [-10, 2.35],
+    [10, 3.65],
+    [-13, 3.35],
   ]) {
     chase.reset()
     for (const pitch of [-0.79, 0, 0.56]) {
@@ -38,7 +38,7 @@ test('running past the cart never snaps inward, and jump motion is damped', () =
   const chase = new ChaseCamera()
   let last
   for (let n = 0; n < 100; n++) {
-    const p = { x: 1 + n * 0.12, y: Math.sin(n * 0.15) ** 2, z: 2.65 }
+    const p = { x: 1 + n * 0.12, y: Math.sin(n * 0.15) ** 2, z: 3.65 }
     const pose = chase.follow(p, 0, 0, 1 / 60)
     if (last) {
       assert.ok(Math.abs(pose.z - last.z) < 0.001)
@@ -47,10 +47,10 @@ test('running past the cart never snaps inward, and jump motion is damped', () =
     }
     last = pose
   }
-  const still = chase.follow({ x: 13, y: 0, z: 2.65 }, 0, 0, 0)
+  const still = chase.follow({ x: 13, y: 0, z: 3.65 }, 0, 0, 0)
   assert.deepEqual(still, last)
   chase.reset()
-  const reset = chase.follow({ x: 13, y: 0, z: 2.65 }, 0, 0, 0)
+  const reset = chase.follow({ x: 13, y: 0, z: 3.65 }, 0, 0, 0)
   assert.equal(reset.x, 13)
 })
 

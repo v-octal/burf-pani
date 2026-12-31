@@ -1,6 +1,6 @@
 import { clamp, type Player } from './game.ts'
 
-export const boom = 5.5
+export const boom = 6.4
 
 // Keep the runner at the same point on screen through the entire orbit.
 // Mouse and stick yaw stay aligned with the movement controls.
@@ -25,7 +25,7 @@ export class ChaseCamera {
     }
     // Let the character jump inside the frame without bouncing the whole view.
     this.height += (p.y * 0.55 - this.height) * (snap ? 1 : 1 - Math.exp(-dt * 14))
-    const elevation = clamp(0.39 - pitch * 0.7, 0.015, 0.96)
+    const elevation = clamp(0.44 - pitch * 0.7, 0.015, 0.96)
     const distance = Math.cos(elevation) * boom
     return {
       x: this.x + Math.sin(yaw) * distance,

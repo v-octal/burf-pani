@@ -71,11 +71,11 @@ try {
   }
   await view('wall', 0, Z)
   await view('bench', -6, 7.65)
-  await view('tree', -10, 2.35)
-  await view('cart', 7, 2.65)
+  await view('tree', -13, 3.35)
+  await view('cart', 10, 3.65)
   await view('corner', X, Z, Math.PI / 4)
-  await view('canopy', 10, -10, 0, -0.74)
-  await view('up', -6.9, -7, 0, 0.55)
+  await view('canopy', 13, -12, 0, -0.74)
+  await view('up', -9.5, -8.6, 0, 0.55)
   await view('side', X - 0.1, -7, 0.39, 0)
   await page.keyboard.press('v')
   await page.keyboard.press('v')
@@ -86,9 +86,9 @@ try {
     await view('homes', 2.1, -8.1, -0.18, 0.292, true)
     await view('facade', 9, -14, 0.37, 0.36, true)
     await view('market', 2, 10, Math.PI, 0.146, true)
-    await view('rickshaw', -10.2, -0.591, -0.69, -0.063, true)
-    await view('umbrella', 5, 8.48, -0.44, 0.019, true)
-    await view('bark', -6, 9, 0.621, 0.37, true)
+    await view('rickshaw', -12.8, -2.191, -0.69, -0.063, true)
+    await view('umbrella', 8, 9.48, -0.44, 0.019, true)
+    await view('bark', -9, 10, 0.621, 0.37, true)
   }
   assert.deepEqual(errors, [])
 } finally {

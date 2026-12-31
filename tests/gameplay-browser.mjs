@@ -30,7 +30,7 @@ try {
         const [me,friend]=f.players
         if(!window.staged){
           const runner=!me.chaser
-          Object.assign(me,runner?{frozen:true}:{x:-6,z:10.3})
+          Object.assign(me,runner?{frozen:true,x:0,z:10}:{x:-6,z:10.3})
           Object.assign(friend,runner?{x:0,z:6}:{x:-6,z:2.7})
           window.staged=true
         }
@@ -147,12 +147,35 @@ try {
     await wait(() => window.game.id === 1)
     await save(touch ? 'swap-mobile' : 'swap')
     assert.equal(await page.locator('#swap').isVisible(), false)
-    assert.equal(await page.locator('#sprint').isVisible(), false)
-    assert.equal(await page.locator('#energy').isVisible(), false)
-    await page.keyboard.down('Shift')
-    await page.waitForTimeout(160)
-    assert.equal(await page.evaluate(() => window.command.sprint), false)
-    await page.keyboard.up('Shift')
+    assert.equal(await page.locator('#sprint').isVisible(), touch)
+    assert.equal(await page.locator('#energy').isVisible(), true)
+    const cdp = touch && (await page.context().newCDPSession(page))
+    if (touch) {
+      const b = await page.locator('#sprint').boundingBox()
+      const stick = await page.locator('#stick').boundingBox()
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 },
+          { id: 2, x: stick.x + stick.width / 2 - 40, y: stick.y + stick.height / 2 },
+        ],
+      })
+    } else {
+      await page.keyboard.down('Shift')
+      await page.keyboard.down('a')
+    }
+    await wait(() => window.command.sprint && Math.hypot(window.command.x, window.command.z) > 0.9)
+    await page.evaluate(() => {
+      window.ticks = 30
+    })
+    await wait(() => window.game.f.players[1].energy < 0.85)
+    assert.equal(await page.locator('#energy').getAttribute('aria-valuenow'), '83')
+    if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    else {
+      await page.keyboard.up('a')
+      await page.keyboard.up('Shift')
+    }
+    await wait(() => !window.command.sprint)
     assert.match(await page.locator('#objective span').textContent(), /Veer.*Pani/)
     if (!touch) {
       // Real mouse movement also turns the camera when pointer lock is rejected.

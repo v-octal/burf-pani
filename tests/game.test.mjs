@@ -11,6 +11,7 @@ const north = { x: 0, z: -1, sprint: false, jump: false }
 test('the Denner freezes on contact, teammates thaw after sustained contact, then immunity expires', () => {
   const host = new LocalHost(0, ids),
     [hunter, runner, friend] = host.read().players
+  at(host, 0, 0, 10)
   at(host, 1, 0, 9)
   host.step()
   assert.equal(runner.frozen, true)
@@ -36,6 +37,7 @@ test('the Denner freezes on contact, teammates thaw after sustained contact, the
 test('all frozen ends the match, frames remain stable after victory', () => {
   const host = new LocalHost(0, ids)
   assert.equal(host.read().players.length, 6)
+  at(host, 0, 0, 10)
   ids.slice(1).forEach((i) => at(host, i, 0, 9))
   host.step()
   advance(host, 2)
@@ -44,7 +46,11 @@ test('all frozen ends the match, frames remain stable after victory', () => {
 })
 test('survival awards the round to runners', () => {
   const host = new LocalHost(3, ids)
-  advance(host, DURATION)
+  assert.equal(host.read().left, 180)
+  advance(host, DURATION - 1)
+  assert.equal(host.read().winner, null)
+  assert.equal(host.read().left, 1)
+  advance(host, 1)
   assert.equal(host.read().winner, 'Runners')
   assert.equal(host.read().left, 0)
 })
@@ -57,7 +63,7 @@ test('host accepts simultaneous inputs, limits speed and blocks props', () => {
   advance(host, 0.4)
   const [a, b] = host.read().players
   assert.ok(a.z > 9.4 && a.z < 9.6)
-  assert.ok(b.x < -1.55 && b.x > -1.6 && b.y > 0 && b.energy === 1)
+  assert.ok(Math.abs(b.x - (-3.65 + 6.8 * 0.4)) < 1e-6 && b.y > 0 && b.energy < 1)
   assert.doesNotThrow(() => JSON.stringify(host.read()))
 })
 test('bot matches repeat with the same seed, respecting the arena bounds', () => {
@@ -76,6 +82,7 @@ test('bot matches repeat with the same seed, respecting the arena bounds', () =>
 })
 test('a frozen human can signal the team without moving or self-thawing', () => {
   const host = new LocalHost(1, ids)
+  at(host, 0, 0, 10)
   at(host, 1, 0, 9)
   host.step()
   host.send(0, { ...north, jump: true })
@@ -125,6 +132,7 @@ test('sprint lasts six seconds, drains only while moving and recovers on release
 })
 test('a CPU runner calls on freeze and contact duration stays the same', () => {
   const host = new LocalHost(0, [0, 2, 3, 4, 5])
+  at(host, 0, 0, 10)
   const ice = at(host, 1, 0, 9)
   host.step()
   assert.ok(ice.frozen && ice.call > 0)
@@ -137,6 +145,7 @@ test('a CPU runner calls on freeze and contact duration stays the same', () => {
 })
 test('running through ice does not rescue a teammate', () => {
   const host = new LocalHost(3, ids)
+  at(host, 0, 0, 10)
   const ice = at(host, 1, 0, 7)
   ice.frozen = true
   host.send(0, { ...north, sprint: true })
@@ -150,6 +159,7 @@ test('a tag beats a simultaneous rescue regardless of roster order', () => {
     [2, 1],
   ]) {
     const host = new LocalHost(0, ids)
+    at(host, 0, 0, 10)
     Object.assign(at(host, ice, 0, 8), { frozen: true, thaw: 0.999 })
     at(host, helper, 0, 9)
     host.step()
@@ -160,6 +170,7 @@ test('a tag beats a simultaneous rescue regardless of roster order', () => {
 test('solo swaps leave ice in place and never take over another human seat', () => {
   for (const humans of [[0], [0, 1]]) {
     const host = new LocalHost(3, humans)
+    at(host, 0, 0, 10)
     const original = host.read().players[0]
     original.frozen = true
     const friend = at(host, 1, 0, 6)
@@ -227,7 +238,7 @@ test('vaults require stamina, an approach and a supported obstacle', () => {
   for (const [x, z, energy, dir] of [
     [-1, -7, 0.05, -1],
     [-6, 10, 1, 1],
-    [-6.9, -2, 1, -1],
+    [-9.5, -3.6, 1, -1],
   ]) {
     const host = new LocalHost(0, ids)
     const p = at(host, 0, x, z)
@@ -240,7 +251,7 @@ test('vaults require stamina, an approach and a supported obstacle', () => {
 
 test('a human call reaches teammate snapshots and a CPU responds when safe', () => {
   const host = new LocalHost(3, [0, 2, 3])
-  const me = host.read().players[0]
+  const me = at(host, 0, 0, 10)
   me.frozen = true
   at(host, 1, 0, 5)
   host.send(0, { ...north, jump: true })
@@ -256,6 +267,7 @@ test('a human call reaches teammate snapshots and a CPU responds when safe', () 
 test('a human teammate chooses to answer a call with a full contact rescue', () => {
   const host = new LocalHost(3, ids)
   const [me, friend] = host.read().players
+  at(host, 0, 0, 10)
   me.frozen = true
   at(host, 1, 0, 7)
   host.send(0, { ...north, jump: true })
@@ -271,21 +283,34 @@ test('a human teammate chooses to answer a call with a full contact rescue', () 
   assert.equal(me.call, 0)
 })
 
-test('only the Denner can sprint, even with simultaneous commands from all six seats', () => {
-  const host = new LocalHost(3, ids)
-  ids.forEach((id) => host.send(id, { ...north, sprint: true }))
-  advance(host, 0.2)
-  for (const p of host.read().players) {
-    if (p.id === 3) assert.ok(p.moving > 7 && p.energy < 1)
-    else assert.ok(p.moving === 5.2 && p.energy === 1)
-  }
-})
-test('CPU runners keep their regular speed when fleeing or rescuing', () => {
-  const host = new LocalHost(0, [], 13)
-  for (let i = 0; i < 900; i++) {
+test('runner reserve lasts three seconds and empties twice as fast as the chaser reserve', () => {
+  const host = new LocalHost(0, ids)
+  const runner = at(host, 1, -11, 23)
+  const chaser = at(host, 0, -11, -23)
+  for (const id of [0, 1]) host.send(id, { ...north, x: 1, z: 0, sprint: true })
+  for (let i = 1; i <= 180; i++) {
     host.step()
-    for (const p of host.read().players.slice(1)) assert.ok(p.moving <= 5.2 && p.energy === 1)
+    assert.equal(runner.moving, 6.8)
+    assert.equal(chaser.moving, 7.1)
+    assert.ok(Math.abs(runner.energy - (1 - i / 180)) < 1e-6)
+    assert.ok(Math.abs(chaser.energy - (1 - i / 360)) < 1e-6)
   }
+  host.step()
+  assert.equal(runner.moving, 5.2)
+  assert.equal(chaser.moving, 7.1)
+  assert.equal(runner.energy, 0)
+  host.send(1, { ...north, z: 0 })
+  advance(host, 1)
+  assert.ok(runner.energy > 0)
+})
+
+test('CPU runners use sprint stamina to evade a nearby chaser', () => {
+  const host = new LocalHost(0, [0, 2, 3, 4, 5])
+  const runner = at(host, 1, 0, 12)
+  host.step()
+  assert.ok(runner.moving > 5.2 && runner.energy < 1)
+  advance(host, 2)
+  assert.ok(runner.moving <= 5.2 && runner.energy > 0)
 })
 
 test('all team sizes support both player roles and finish with the correct win condition', () => {
@@ -314,8 +339,10 @@ test('all team sizes support both player roles and finish with the correct win c
 })
 test('chasers share the win but cannot tag teammates, thaw runners or double-count a tag', () => {
   const host = new LocalHost(0, [0, 1, 2, 3], 15, { chasers: 2, runners: 2 })
+  at(host, 0, 0, 10)
   const [a, first, last, b] = host.read().players
   at(host, 3, 0, 9.5)
+  at(host, 0, 0, 10)
   at(host, 1, 0, 9)
   host.step()
   assert.equal(b.tags, 1)
@@ -377,15 +404,17 @@ test('the enlarged courtyard has a clear perimeter lane and two-way vault landin
   assert.deepEqual([p.x, p.z], [X, Z])
 })
 
-test('a runner can pull away until a human chaser sprints and gets within reach', () => {
+test('human chasers close the gap at normal speed and tag within 1.42 units', () => {
   const host = new LocalHost(0, ids)
-  const runner = at(host, 1, 0, 8.75)
+  const hunter = at(host, 0, 0, 10)
+  const runner = at(host, 1, 0, 8.57)
   host.send(0, north)
   host.send(1, north)
-  advance(host, 1)
-  assert.ok(!runner.frozen && host.read().players[0].z - runner.z > 1.25)
-  host.send(0, { ...north, sprint: true })
-  advance(host, 0.3)
+  host.step()
+  assert.equal(hunter.moving, 5.55)
+  assert.equal(runner.moving, 5.2)
+  assert.ok(!runner.frozen)
+  host.step()
   assert.ok(runner.frozen)
 })
 
@@ -401,12 +430,13 @@ test('a CPU chaser has to recover between short sprints', () => {
     speeds.push(hunter.moving)
   }
   assert.ok(speeds[0] > 6)
-  assert.ok(speeds.slice(35, 85).every((speed) => speed < 6))
-  assert.ok(speeds.slice(90).some((speed) => speed > 6))
+  assert.ok(speeds.slice(35, 63).every((speed) => speed < 6))
+  assert.ok(speeds.slice(64).some((speed) => speed > 6))
 })
 
 test('a distant CPU avoids a guarded rescue but still answers a human Pani call', () => {
   const host = new LocalHost(0, [0, 2], 13, { chasers: 1, runners: 3 })
+  at(host, 0, 0, 10)
   const friend = at(host, 1, 0, -8)
   const human = at(host, 2, 0, 5)
   const bot = at(host, 3, 1, 5)

@@ -18,7 +18,7 @@ test('peer input is bound to one seat and expires if it stops arriving', () => {
   assert.equal(local.x, 0)
   assert.equal(other.x, 3.5)
   assert.equal(guest.moving, 0)
-  assert.equal(guest.energy, 1)
+  assert.ok(guest.energy < 1 && guest.energy > 0.75)
 })
 test('malformed inputs and commands from previous rounds are ignored', () => {
   const host = game()
@@ -84,7 +84,7 @@ test('legacy guest sends commands with no seat or relay and renders only fresh m
 test('the last snapshot is sent immediately even between regular updates', () => {
   const frames = []
   const host = new HostedMatch(0, { chasers: 1, runners: 1 }, [1], 1, (f) => frames.push(structuredClone(f)))
-  Object.assign(host.read().players[1], { x: 0, z: 10 })
+  Object.assign(host.read().players[1], { x: 0, z: host.read().players[0].z })
   host.advance(STEP)
   host.advance(STEP)
   assert.equal(frames.length, 1)
@@ -343,4 +343,38 @@ test('a large server correction cannot push a running player backwards', () => {
     guest.advance(STEP / 2)
     assert.ok(guest.display().players[0].x > x)
   }
+})
+
+test('a guest and the room agree on runner stamina and play through the full three minutes', () => {
+  const sizes = { chasers: 1, runners: 1 }
+  const guest = new GuestMatch(1, 0, sizes, 1, (data) => host.receive(1, JSON.parse(data)), 'websocket')
+  const host = new HostedMatch(
+    0,
+    sizes,
+    [1],
+    1,
+    (frame, ack) => {
+      if (frame.winner) guest.receive(1, structuredClone(frame))
+      else guest.receiveMotion(JSON.parse(packState(1, frame, ack)))
+    },
+    true,
+  )
+  for (let tick = 1; tick <= 180 * 60; tick++) {
+    const running = tick <= 180
+    guest.send(1, { x: running ? -1 : 0, z: 0, sprint: running, jump: false })
+    guest.advance(STEP)
+    host.advance(STEP)
+    if (tick === 180) {
+      assert.ok(guest.read().players[1].energy < 0.002)
+      assert.equal(host.read().players[1].energy, 0)
+    }
+    if (tick === 120 * 60 + 1) {
+      assert.equal(guest.read().left, 60)
+      assert.equal(guest.read().winner, null)
+    }
+  }
+  guest.advance(STEP)
+  assert.equal(guest.read().tick, 10800)
+  assert.equal(guest.read().left, 0)
+  assert.equal(guest.read().winner, 'Runners')
 })

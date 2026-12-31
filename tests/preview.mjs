@@ -44,6 +44,7 @@ try {
   await save(page, 'first')
   await page.locator('#play').click()
   assert.equal(await page.locator('#score span').textContent(), '0 / 5')
+  assert.equal(await page.locator('#time span').textContent(), '3:00')
   assert.equal(await page.locator('#objective .scrap').count(), 1)
   assert.equal(await page.locator('#pov span').textContent(), '1st Person')
   await save(page, 'first-match')
@@ -68,8 +69,8 @@ try {
     await save(page, 'result')
     await page.locator('#resume').click()
     await page.locator('dialog').waitFor({ state: 'hidden' })
-    assert.equal(await page.locator('#time span').textContent(), '1:30')
-    await page.waitForFunction(() => document.querySelector('#time span').textContent === '1:29')
+    assert.equal(await page.locator('#time span').textContent(), '3:00')
+    await page.waitForFunction(() => document.querySelector('#time span').textContent === '2:59')
     assert.equal(await page.locator('dialog').isVisible(), false)
   }
   await page.close()

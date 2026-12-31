@@ -62,9 +62,16 @@ try {
   await g.waitForSelector('#match')
   await h.waitForFunction(() => window.sample?.tick > 5)
   console.log('Matched code, roles and launch passed')
+  await h.keyboard.down('Shift')
   await h.keyboard.down('a')
-  await g.waitForFunction(() => window.sample.players[0][0] < -500)
+  await g.waitForFunction(
+    () =>
+      window.sample.players[0][0] < -500 &&
+      window.sample.players[0][5] < 1000 &&
+      window.sample.players[0][6] === 6800,
+  )
   await h.keyboard.up('a')
+  await h.keyboard.up('Shift')
   await h.evaluate(() => window.gameSocket.close())
   await h.waitForFunction(() => window.connections === 2)
   await h.waitForFunction(() => window.sample.tick > 60)

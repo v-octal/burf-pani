@@ -40,24 +40,25 @@ export interface Session {
   send(player: number, input: Command): void
 }
 export const STEP = 1 / 60,
-  DURATION = 90,
+  DURATION = 180,
   SPRINT_SECONDS = 6,
+  RUNNER_SPRINT_SECONDS = SPRINT_SECONDS / 2,
   RESCUE_SECONDS = 0.95,
-  X = 22,
-  Z = 21
+  X = 26,
+  Z = 25
 const roster = [
-  { name: 'Veer', x: 0, z: 10, yaw: 0 },
+  { name: 'Veer', x: 0, z: 15.5, yaw: 0 },
   { name: 'Riya', x: -3.65, z: 3.2, yaw: -2.35 },
-  { name: 'Kabir', x: 3.5, z: 1.7, yaw: 2.45 },
-  { name: 'Meera', x: 1.35, z: -3.6, yaw: -2.95 },
-  { name: 'Dev', x: -9, z: -0.9, yaw: -1.3 },
-  { name: 'Zoya', x: 8, z: -3.5, yaw: 1.3 },
-  { name: 'Arjun', x: -4, z: -12, yaw: -2.2 },
-  { name: 'Tara', x: 7.7, z: -12, yaw: 2.5 },
-  { name: 'Ishaan', x: -12, z: 7, yaw: -1.2 },
-  { name: 'Anya', x: 9, z: 10, yaw: 0.8 },
-  { name: 'Neel', x: -11, z: -7, yaw: -1.9 },
-  { name: 'Maya', x: 14, z: 5, yaw: 1.7 },
+  { name: 'Kabir', x: 3.5, z: -1.4, yaw: 2.45 },
+  { name: 'Meera', x: 3, z: -7.4, yaw: -2.95 },
+  { name: 'Dev', x: -13, z: 0.2, yaw: -1.3 },
+  { name: 'Zoya', x: 12, z: -4.1, yaw: 1.3 },
+  { name: 'Arjun', x: -6, z: -15, yaw: -2.2 },
+  { name: 'Tara', x: 8.5, z: -16, yaw: 2.5 },
+  { name: 'Ishaan', x: -16, z: 10, yaw: -1.2 },
+  { name: 'Anya', x: 11, z: 14, yaw: 0.8 },
+  { name: 'Neel', x: -16, z: -9, yaw: -1.9 },
+  { name: 'Maya', x: 18, z: 4, yaw: 1.7 },
 ]
 export const names = roster.map((p) => p.name)
 export type TeamSizes = { chasers: number; runners: number }
@@ -76,30 +77,30 @@ export function validTeams(value: unknown): value is TeamSizes {
   )
 }
 export const props = [
-  ['tree', -10, 4, 2.5, 2.5],
-  ['tree', 10, -6, 2.6, 2.6],
-  ['tree', -13, -12, 2, 2],
-  ['auto', -6.9, -4.8, 2.2, 3.6],
-  ['cart', 7, 4, 3.4, 1.85],
+  ['tree', -13, 5, 2.5, 2.5],
+  ['tree', 13, -8, 2.6, 2.6],
+  ['tree', -16, -15, 2, 2],
+  ['auto', -9.5, -6.4, 2.2, 3.6],
+  ['cart', 10, 5, 3.4, 1.85],
   ['bench', -6, 8.6, 3.4, 1.05],
-  ['bench', 5, -10, 3.4, 1.05],
+  ['bench', 7, -12, 3.4, 1.05],
   ['boxes', -1, -9, 2.5, 1.8],
-  ['boxes', 12.8, 9, 2.5, 1.7],
-  ['planter', -13, 10.6, 2.2, 2.2],
-  ['planter', 13.8, 0, 2, 2],
-  ['planter', -12, -2, 2, 2],
+  ['boxes', 15.5, 10.5, 2.5, 1.7],
+  ['planter', -12, 13.5, 2.2, 2.2],
+  ['planter', 16, 0, 2, 2],
+  ['planter', -15, -4, 2, 2],
   ['bench', -3.3, -0.6, 3.4, 1.05],
   // Leave a continuous outside lane, with shortcuts back into the courtyard.
-  ['bench', -10, -16, 3.4, 1.05],
-  ['cart', 1.5, -16, 3.4, 1.85],
-  ['boxes', 14, -14, 2.5, 1.8],
-  ['bench', 17.5, -5, 3.4, 1.05],
-  ['planter', 17.5, 6, 2, 2],
-  ['bench', 8, 15, 3.4, 1.05],
-  ['boxes', -3, 15.5, 2.5, 1.8],
-  ['auto', -16, 14, 2.2, 3.6],
-  ['bench', -17, 3, 3.4, 1.05],
-  ['planter', -17.5, -7, 2, 2],
+  ['bench', -11, -20, 3.4, 1.05],
+  ['cart', 1.5, -20, 3.4, 1.85],
+  ['boxes', 16, -18, 2.5, 1.8],
+  ['bench', 21, -7, 3.4, 1.05],
+  ['planter', 21, 8, 2, 2],
+  ['bench', 9, 19, 3.4, 1.05],
+  ['boxes', -6, 20, 2.5, 1.8],
+  ['auto', -20, 16, 2.2, 3.6],
+  ['bench', -21, 3, 3.4, 1.05],
+  ['planter', -21.5, -10, 2, 2],
 ] as const
 export const blocks = props.map(([, x, z, w, d]) => ({ x, z, a: w / 2, b: d / 2 }))
 export type Vault = {
@@ -273,17 +274,16 @@ export function movePlayer(p: Player, c: Command, user = true) {
     return
   }
   if (length > 0.01) p.yaw = Math.atan2(-c.x, -c.z)
-  const pushing = p.chaser && c.sprint && length > 0.1
+  const pushing = c.sprint && length > 0.1
   const fast = pushing && p.energy > 0
-  // Keep CPU sprint habits independent of the player's Shift reserve.
-  const drain = user ? 1 / SPRINT_SECONDS : 0.34
+  // Stamina is a fraction of this player's full sprint reserve.
+  const drain = 1 / (p.chaser ? SPRINT_SECONDS : RUNNER_SPRINT_SECONDS)
   p.energy = clamp(p.energy + STEP * (pushing ? -drain : 0.165), 0, 1)
   if (p.energy < 1e-8) p.energy = 0
   if (c.jump && p.y === 0) p.vy = 6
-  // A runner can open a gap when a human chaser releases Shift.
-  const chaseSpeed = user ? 5.05 : 5.3
-  const sprintSpeed = user ? 7.1 : 6.2
-  const speed = !p.chaser ? 5.2 : fast ? sprintSpeed : chaseSpeed
+  const regularSpeed = !p.chaser ? 5.2 : user ? 5.55 : 5.3
+  const sprintSpeed = !p.chaser ? 6.8 : user ? 7.1 : 6.2
+  const speed = fast ? sprintSpeed : regularSpeed
   p.moving = Math.min(1, length) * speed
   coast(p, STEP)
 }
@@ -445,7 +445,7 @@ export class LocalHost implements Session {
       goal = clear(prey, intercept) && clear(p, intercept) ? intercept : path(p, prey)
       // Commit to a short burst, then recover before sprinting again.
       const sprinting = this.commands.get(p.id)?.sprint
-      sprint = gap < 4.5 && !prey.shield && p.energy >= (sprinting ? 0.85 : 0.99)
+      sprint = gap < 4.5 && !prey.shield && p.energy >= (sprinting ? 0.925 : 0.99)
     } else {
       const friend = p.helping === null ? null : players[p.helping]
       if (friend?.frozen) {
@@ -454,6 +454,9 @@ export class LocalHost implements Session {
       } else {
         const hunter = closestChaser(players, p)
         const d = dist(p, hunter)
+        // Save short bursts for close pursuit, then recharge before trying again.
+        const sprinting = this.commands.get(p.id)?.sprint
+        sprint = d < 5 && p.energy >= (sprinting ? 0.65 : 0.99)
         const period = Math.floor(tick / 210)
         const wander = period * 1.91 + p.id * 2.39
         const angle = d < 9 ? Math.atan2(p.z - hunter.z, p.x - hunter.x) : wander
@@ -533,7 +536,7 @@ export class LocalHost implements Session {
       if (p.chaser || p.frozen || p.shield) continue
       // Only one chaser gets credit. Break equal distances by seat order.
       let tagger: Player | undefined
-      let range = 1.15
+      let range = 1.42
       for (const h of f.players) {
         if (!h.chaser) continue
         const gap = dist(p, h)

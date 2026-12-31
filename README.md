@@ -14,9 +14,9 @@ For GitHub Pages, select **GitHub Actions** under **Settings → Pages → Sourc
 
 Select the team counts at the top of the lobby or open **Settings**. Use the minus and plus buttons to choose 1–4 chasers and 1–8 runners. Pick Denner (chaser) or Runner with the bottom-left button. The counts include your player, and CPU players fill the other seats. The game saves the split locally when browser storage is available. **Reset teams** restores one chaser and five runners.
 
-The 44 × 42 courtyard has a clear outside lane. Cut back through the benches and crates to break a chase. A runner on foot is slightly faster than a human chaser who has released Shift.
+The 52 × 50 courtyard has a clear outside lane. Cut back through the benches and crates to break a chase.
 
-Chasers need to freeze all runners simultaneously in 90 seconds. Runners win if any runner remains free at the buzzer. Tags happen on contact. Stand beside an ice crystal for about a second to rescue that teammate. Newly freed runners have a short immunity window.
+Chasers need to freeze all runners simultaneously in three minutes. Runners win if any runner remains free at the buzzer. Tags happen on contact. Stand beside an ice crystal for about a second to rescue that teammate. Newly freed runners have a short immunity window.
 
 | Action                           | Desktop                                        | Touch          |
 | -------------------------------- | ---------------------------------------------- | -------------- |
@@ -25,11 +25,11 @@ Chasers need to freeze all runners simultaneously in 90 seconds. Runners win if 
 | Jump or vault benches and crates | Space                                          | Up button      |
 | Call for Pani when frozen        | Space                                          | Pani           |
 | Switch runners when frozen       | E                                              | Swap           |
-| Sprint (Denner only)             | Hold Shift                                     | Hold lightning |
+| Sprint                           | Hold Shift                                     | Hold lightning |
 | First/third person               | V                                              | Camera button  |
 | Pause                            | Escape or P                                    | Pause button   |
 
-Only chasers can sprint. Hold Shift while moving for up to six seconds, then release to recover. Runners use stamina only for vaults and see their meter during recovery. Jump toward the long side of a bench to hurdle it, or approach a stack of crates from any side to vault it. The bench costs 12% stamina, the low crate 14% and the full stack 20%.
+Hold Shift or the lightning button while moving. A full meter gives runners three seconds of sprint and chasers six seconds. Release to recover. Vaults draw from the same meter. Jump toward the long side of a bench to hurdle it, or approach a stack of crates from any side to vault it. The bench costs 12% stamina, the low crate 14% and the full stack 20%.
 
 Move the mouse or slide a finger on the trackpad to look around in either camera view. Two-finger swipes turn and tilt the camera with both axes inverted by default. Change **Invert touchpad camera** in Settings or the pause menu. The browser saves this preference locally when storage is available. The setting also affects mouse wheel scrolling. Click the courtyard to retry mouse capture if the browser releases the pointer.
 

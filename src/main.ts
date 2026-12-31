@@ -3,6 +3,9 @@ import { stationery } from './stationery.ts'
 import * as T from 'three'
 import {
   LocalHost,
+  DURATION,
+  SPRINT_SECONDS,
+  RUNNER_SPRINT_SECONDS,
   X,
   Z,
   DEFAULT_TEAMS,
@@ -288,10 +291,10 @@ function show(title: string, html: string, action: string, settings = false) {
 $('#settings').onclick = $('#teams').onclick = () => show('Settings', '', 'Done', true)
 function instructions() {
   return touch
-    ? '<p>Drag the stick to run and swipe to look. Chasers can sprint with ⚡. Tap ↑ while running toward a bench or crates to vault. When frozen, tap Pani to call for help.' +
+    ? '<p>Drag the stick to run and swipe to look. Hold ⚡ to sprint. Tap ↑ while running toward a bench or crates to vault. When frozen, tap Pani to call for help.' +
         (multiplayer() ? '' : ' Tap Swap to play as a teammate.') +
         '</p>'
-    : '<section><span>Move</span><b>W A S D</b><span>Look around</span><b>Mouse / trackpad / arrows</b><span>Chaser sprint</span><b>Hold Shift</b><span>Jump, vault or call</span><b>Space</b>' +
+    : '<section><span>Move</span><b>W A S D</b><span>Look around</span><b>Mouse / trackpad / arrows</b><span>Sprint</span><b>Hold Shift</b><span>Jump, vault or call</span><b>Space</b>' +
         (multiplayer() ? '' : '<span>Swap when frozen</span><b>E</b>') +
         '<span>Switch camera</span><b>V</b><span>Menu</span><b>Esc</b></section>'
 }
@@ -305,7 +308,7 @@ function rules() {
   return (
     '<p><b>Chasers (Denners)</b> · ' +
     goal +
-    ' in 90 seconds. Tag by touch.</p><p><b>Runners</b> · ' +
+    ` in ${DURATION / 60} minutes. Tag by touch. Sprint for ${SPRINT_SECONDS} seconds.</p><p><b>Runners</b> · Sprint for ${RUNNER_SPRINT_SECONDS} seconds. ` +
     rescue +
     '</p>'
   )
@@ -528,7 +531,7 @@ function advance(dt: number) {
   session.send(id, {
     x: dx * Math.cos(yaw) + dz * Math.sin(yaw),
     z: dz * Math.cos(yaw) - dx * Math.sin(yaw),
-    sprint: before.chaser && !!(key('ShiftLeft') || key('ShiftRight')),
+    sprint: !before.frozen && !!(key('ShiftLeft') || key('ShiftRight')),
     jump: taps.has('Space'),
     relay: !multiplayer() && taps.has('KeyE') && before.frozen,
   })
@@ -635,7 +638,7 @@ function updateScore(f: Frame) {
   const { runners } = f.teams
   const urgent = !denner && !me.frozen && !me.shield && dist(me, hunter) < 7
   $('#swap').hidden = multiplayer() || !me.frozen
-  $('#sprint').hidden = !denner
+  $('#sprint').hidden = me.frozen
   $('#jump').textContent = me.frozen ? 'Pani' : '↑'
   $('#jump').setAttribute('aria-label', me.frozen ? 'Call for Pani' : 'Jump')
   const caller = ice.find((p) => p.call && p !== me)
@@ -644,8 +647,7 @@ function updateScore(f: Frame) {
   $('#time').classList.toggle('urgent', sec <= 10)
   const stamina = Math.round(me.energy * 100)
   const meter = $('#energy')
-  // Runners spend stamina only on vaulting.
-  meter.hidden = !denner && (me.frozen || me.energy === 1)
+  meter.hidden = me.frozen
   meter.classList.toggle('low', stamina <= 20)
   meter.setAttribute('aria-valuenow', String(stamina))
   $('#energy b').textContent = stamina + '%'
@@ -697,7 +699,7 @@ function updateScore(f: Frame) {
   else
     objective =
       f.teams.chasers === 1 ? 'Dodge the Denner · Rescue friends' : 'Dodge the chasers · Rescue friends'
-  if (denner && me.energy <= 0.01 && (key('ShiftLeft') || key('ShiftRight')) && !me.frozen)
+  if (me.energy <= 0.01 && (key('ShiftLeft') || key('ShiftRight')) && !me.frozen)
     objective = touch ? 'Release ⚡ to recharge' : 'Release Shift to recharge'
   const obstacle = me.moving && planVault(me, -Math.sin(me.yaw), -Math.cos(me.yaw))
   if (obstacle)

@@ -39,7 +39,7 @@ function run(host, seed) {
       Math.max(0, 3 - Math.min(X - Math.abs(end.x), Z - Math.abs(end.z)))
     if (score > best) {
       best = score
-      host.send(0, { x, z, jump: false, sprint: false })
+      host.send(0, { x, z, jump: false, sprint: dist(p, h) < 5 && p.energy > 0.08 })
     }
   }
 }
