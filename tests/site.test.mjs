@@ -4,6 +4,17 @@ import { readFileSync } from 'node:fs'
 import { guides, renderGuide } from '../scripts/guides.mjs'
 import { documentPaths, gamePage, documentRedirect, site, legacyWorker } from '../src/site.ts'
 
+test('the homepage describes the game and links to all guides outside the loading screen', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const main = html.match(/<main id="game-info"[^>]*>([\s\S]*?)<\/main>/)?.[1]
+  assert.ok(main)
+  assert.ok(!main.includes('id="loading"'))
+  assert.match(main, /Burf Pani/)
+  assert.match(main, /Baraf Pani/)
+  assert.match(main, /freeze tag/i)
+  for (const path of Object.keys(guides)) assert.ok(main.includes('href="' + site + path + '"'))
+})
+
 test('website redirects converge on the canonical game and guide without intercepting sockets', () => {
   for (const host of [
     legacyWorker,

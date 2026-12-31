@@ -6,10 +6,10 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
-    <title>Burf Pani – Play Free 3D Freeze Tag Online</title>
+    <title>Burf Pani – Play Baraf Pani Online Free with Friends</title>
     <meta
       name="description"
-      content="Play Burf Pani, the playground game of freeze tag, in 3D. Chase friends, call Pani for a rescue or play solo against bots. Free in your browser, no sign-up."
+      content="Play Burf Pani (Baraf Pani), the Indian game of freeze tag, online with up to 12 players. Create a room and play in 3D for free, no download or sign-up."
     />
     <link rel="canonical" href="https://burfpani.com/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -61,10 +61,11 @@
             "@type": "VideoGame",
             "@id": "https://burfpani.com/#game",
             "name": "Burf Pani",
-            "alternateName": ["Burf Pani", "Baraf Pani", "Barf Pani", "बर्फ पानी"],
+            "alternateName": ["Baraf Pani", "Barf Pani", "Baraf Paani", "बर्फ पानी"],
             "url": "https://burfpani.com/",
             "isPartOf": { "@id": "https://burfpani.com/#site" },
-            "description": "A free 3D playground game of freeze tag. Play as a chaser or runner in three-minute matches against bots or friends.",
+            "description": "Play the Indian playground game of freeze tag in 3D. Start a three-minute match with friends online or play solo against bots.",
+            "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 12 },
             "image": "https://burfpani.com/burf-pani.jpg",
             "inLanguage": "en",
             "screenshot": [
@@ -84,7 +85,7 @@
       }
     </script>
   </head>
-  <body>
+  <body id="game">
     <canvas id="view" aria-label="Burf Pani 3D freeze tag courtyard"></canvas>
     <div id="labels"></div>
     <div id="vignette"></div>
@@ -289,14 +290,14 @@
         <button id="roomBack">Back to lobby</button>
       </div>
     </dialog>
-    <main id="loading">
+    <div id="loading">
       <strong>Burf Pani</strong>
       <p>
         Play <a href="https://burfpani.com/baraf-pani/">Baraf Pani</a>, the Indian playground game of freeze
         tag, in 3D. Play free against bots or <a href="https://burfpani.com/multiplayer/">invite friends</a>.
         Freeze every runner or keep your team free for three minutes.
       </p>
-      <p id="loadStatus" role="status">Loading courtyard…</p>
+      <p id="loadStatus" role="status"></p>
       <noscript>
         <p>
           Enable JavaScript to play Burf Pani. You can read the
@@ -307,6 +308,38 @@
       <div>
         <a href="https://burfpani.com/how-to-play/">How to play Burf Pani</a> ·
         <a href="https://burfpani.com/about/">About Burf Pani</a>
+      </div>
+    </div>
+    <main id="game-info" tabindex="-1">
+      <a class="rules-tab" href="#game-info">Game guide ↓</a>
+      <div class="rules-page">
+        <a class="back-to-game" href="#game">↑ Back to game</a>
+        <h2>Play Burf Pani online</h2>
+        <p>
+          Remember calling “Pani!” across the schoolyard? Burf Pani brings
+          <a href="https://burfpani.com/baraf-pani/">Baraf Pani</a> (<span lang="hi">बर्फ पानी</span>), the
+          Indian playground game of freeze tag, to a 3D courtyard. Play free on your phone or computer without
+          a download or an account.
+        </p>
+        <h3>Start a game with friends</h3>
+        <p>
+          Pick the number of chasers and runners above. Choose <strong>Multiplayer</strong>, then
+          <strong>Create online room</strong>. Send friends the invite link or six-character code.
+          <a href="https://burfpani.com/multiplayer/">Online rooms</a> support 2–12 players. Bots fill the
+          empty spots. To play solo, choose a role and press <strong>Play</strong>.
+        </p>
+        <h3>Freeze everyone or make the rescue?</h3>
+        <p>
+          The Denner wins by tagging every runner so they’re all frozen at once. If you’re trapped in ice,
+          call Pani. A teammate can free you by staying beside you for a second. If even one runner is free at
+          the three-minute bell, the runners win.
+        </p>
+        <div class="rules-links">
+          <a href="https://burfpani.com/how-to-play/">Rules and controls</a>
+          <a href="https://burfpani.com/tips-and-tricks/">Chase and rescue tips</a>
+          <a href="https://burfpani.com/faq/">FAQ</a>
+          <a href="https://burfpani.com/about/">About Burf Pani</a>
+        </div>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>

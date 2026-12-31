@@ -31,12 +31,7 @@ import { kid, bursts } from './kids.ts'
 import { $, icon, effect, unlock, touch } from './ui.ts'
 
 const canvas = $<HTMLCanvasElement>('#view')
-canvas.addEventListener('webglcontextcreationerror', () => {
-  $('#loadStatus').textContent = 'This game needs WebGL 2. Try a browser with hardware acceleration enabled.'
-})
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-renderer.shadowMap.enabled = true
-renderer.shadowMap.type = T.PCFShadowMap
+$('#loadStatus').textContent = 'Loading courtyard…'
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(58, 1, 0.055, 150)
 const chase = new ChaseCamera()
@@ -127,6 +122,7 @@ graphics.onchange = () => {
   slowWindows = 0
   size()
 }
+let renderer: T.WebGLRenderer
 const size = () => {
   renderer.setPixelRatio(
     Math.min(
@@ -139,11 +135,10 @@ const size = () => {
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
 }
-size()
-window.addEventListener('resize', size)
 function hud() {
   const lobby = mode === 'lobby'
-  for (const s of ['#brand', '#lobby', '#setup', '#help', '#settings', '#full']) $(s).hidden = !lobby
+  for (const s of ['#brand', '#lobby', '#game-info', '#setup', '#help', '#settings', '#full'])
+    $(s).hidden = !lobby
   if (!document.fullscreenEnabled) $('#full').hidden = true
   for (const s of ['#status', '#pause', '#match']) $(s).hidden = lobby
   $('#cross').hidden = !first
@@ -421,7 +416,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement) pause()
 })
 document.addEventListener('keydown', (e) => {
-  if (modal.open) return
+  if (!renderer || modal.open || (mode === 'lobby' && window.scrollY > 0)) return
   if (e.code === 'Escape') {
     e.preventDefault()
     pause()
@@ -785,6 +780,11 @@ function keepHostRunning() {
   if (performance.now() - lastOnline > 32) updateOnline()
 }
 async function boot() {
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  size()
+  window.addEventListener('resize', size)
   await stationery()
   const cutaway = courtyard(scene)
   // Create extra models on demand. Hide unused seats when returning to the
@@ -991,6 +991,9 @@ async function boot() {
 }
 hud()
 boot().catch((e) => {
-  $('#loadStatus').textContent = 'The courtyard could not load. Refresh the page to try again.'
+  if (renderer) $('#loadStatus').textContent = 'The courtyard could not load. Refresh the page to try again.'
+  else
+    $('#loadStatus').textContent =
+      'Playing requires WebGL 2. Try a browser with hardware acceleration enabled.'
   console.error(e)
 })

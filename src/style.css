@@ -23,6 +23,7 @@
   display: none !important;
 }
 body {
+  display: flow-root;
   background: var(--paper);
   margin: 0;
   overflow: hidden;
@@ -32,8 +33,7 @@ body {
 #vignette,
 #labels,
 #match,
-#touch,
-#loading {
+#touch {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -49,13 +49,83 @@ body {
   pointer-events: none;
 }
 #loading {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-content: center;
   padding: 1rem;
   text-align: center;
-  overflow: auto;
   touch-action: pan-y;
   background: var(--ruled);
+}
+body:has(#loading:not([hidden])) :is(#setup, header nav, #lobby) {
+  visibility: hidden;
+}
+/* Leave the court at full viewport size. Only the lobby scrolls to the guide. */
+body:has(#game-info:not([hidden])):not(:has(dialog[open])) {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#game-info {
+  position: relative;
+  padding: 42px 6vw 56px;
+  background: var(--ruled);
+  border-top: 3px solid var(--ink);
+  font:
+    650 17px/26px 'Nunito Variable',
+    sans-serif;
+}
+#loading[hidden] + #game-info {
+  margin-top: 100vh;
+  margin-top: 100dvh;
+}
+#game-info a {
+  color: var(--ink);
+  font-weight: 900;
+  text-underline-offset: 3px;
+}
+#game-info a:hover {
+  color: var(--red);
+}
+.rules-tab {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--paper);
+  padding: 3px 16px 0;
+  border-radius: 8px 8px 0 0;
+  font: 700 16px/25px Kalam;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#loading:not([hidden]) + main .back-to-game {
+  display: none;
+}
+.rules-page {
+  margin: auto;
+  max-width: 710px;
+}
+.rules-page h2 {
+  color: var(--red);
+  font: clamp(26px, 5vw, 42px)/1.2 'Permanent Marker';
+  margin: 24px 0;
+}
+.rules-page h3 {
+  font: 700 25px/1.2 Kalam;
+  margin: 30px 0 0;
+}
+.rules-page p {
+  margin: 10px 0 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rules-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 30px;
 }
 #loading strong {
   color: var(--red);
@@ -191,7 +261,7 @@ nav i {
 }
 #lobby {
   position: absolute;
-  bottom: 3.7vh;
+  bottom: max(6vh, 46px);
   left: calc(var(--pad) + 0.6vw);
   right: calc(var(--pad) + 0.6vw);
   display: grid;
@@ -566,7 +636,7 @@ dialog h2 {
   #lobby {
     grid-template-columns: 1fr 1fr;
     row-gap: 2.5vh;
-    bottom: 4vh;
+    bottom: max(5vh, 44px);
   }
   #play {
     grid-row: 1;
