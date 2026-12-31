@@ -1,0 +1,18 @@
+# Burf Pani · Last Bell
+
+> Burf Pani is a free 3D browser adaptation of Baraf Pani (Barf Pani, बर्फ पानी), the Indian playground game of freeze tag. Play solo against bots or with friends in an online room. No account or installation is required.
+
+Chasers win by freezing every runner at once. Runners win if at least one is free after three minutes. A frozen runner can call for Pani. A teammate must stay beside the ice for about a second to complete the rescue.
+
+## Play and learn
+
+- [Play Burf Pani](https://burfpani.com/): Official game for desktop and mobile browsers with JavaScript and WebGL 2.
+- [How to play](https://burfpani.com/how-to-play/): Rules, controls, stamina, camera views and rescues.
+- [Multiplayer](https://burfpani.com/multiplayer/): Create or join a room for 2–12 people, choose roles and troubleshoot connections.
+- [Tips and tricks](https://burfpani.com/tips-and-tricks/): Vault costs, chase tactics and rescue timing.
+- [Frequently asked questions](https://burfpani.com/faq/): Devices, solo play, team sizes and settings.
+
+## Background
+
+- [Baraf Pani](https://burfpani.com/baraf-pani/): Playground rules, the meanings of ice and water, and differences in Last Bell.
+- [About Last Bell](https://burfpani.com/about/): The courtyard design, technology and source code.

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { gamePage, documentRedirect, site, legacyWorker } from '../src/site.ts'
+import { guides, renderGuide } from '../scripts/guides.mjs'
+import { documentPaths, gamePage, documentRedirect, site, legacyWorker } from '../src/site.ts'
 
 test('website redirects converge on the canonical game and guide without intercepting sockets', () => {
   for (const host of [
@@ -28,12 +29,42 @@ test('website redirects converge on the canonical game and guide without interce
   }
 })
 
-test('both game and guide have a canonical title, search description, preview, and sitemap entry', () => {
+test('the game and guides have a canonical title, search description, preview, and sitemap entry', () => {
   const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
   const sitemap = read('public/sitemap.xml')
   assert.ok(read('public/robots.txt').includes('Sitemap: ' + site + '/sitemap.xml'))
-  for (const path of ['/', '/how-to-play/']) {
-    const html = read(path.slice(1) + 'index.html')
+  assert.deepEqual(documentPaths, ['/', ...Object.keys(guides)])
+  const index = read('public/llms.txt')
+  const config = read('wrangler.jsonc')
+  assert.equal(sitemap.match(/<loc>/g).length, documentPaths.length)
+  const titles = new Set()
+  for (const path of documentPaths) {
+    const fragment = read(path.slice(1) + 'index.html')
+    const html = path === '/' ? fragment : renderGuide(path, fragment)
+    titles.add(html.match(/<title>(.*?)<\/title>/)[1])
+    assert.ok(index.includes('](' + site + path + ')'))
+    for (const variant of [path, path + 'index.html', path.slice(0, -1)].filter(Boolean)) {
+      assert.ok(config.includes(JSON.stringify(variant)))
+      assert.equal(
+        documentRedirect(new URL('https://www.burfpani.com' + variant + '?from=test')),
+        site + path + '?from=test',
+      )
+      assert.equal(documentRedirect(new URL(site + variant)), variant === path ? undefined : site + path)
+    }
+    if (path !== '/') {
+      const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
+      assert.equal(schema.url, site + path)
+      assert.equal(schema.about['@id'], site + '/#game')
+      for (const href of documentPaths) assert.ok(html.includes('href="' + href + '"'))
+      if (path === '/faq/') {
+        assert.equal(schema['@type'], 'FAQPage')
+        assert.ok(schema.mainEntity.length > 0)
+        for (const question of schema.mainEntity) {
+          assert.ok(html.includes('<h2>' + question.name + '</h2>'))
+          assert.ok(html.includes('<p>' + question.acceptedAnswer.text + '</p>'))
+        }
+      }
+    }
     assert.ok(html.includes('rel="canonical" href="' + site + path + '"'))
     assert.ok(html.includes('property="og:url" content="' + site + path + '"'))
     assert.ok(html.includes('property="og:image" content="' + site + '/burf-pani.jpg"'))
@@ -42,6 +73,7 @@ test('both game and guide have a canonical title, search description, preview, a
     assert.equal(html.match(/<h1\b/g).length, 1)
     assert.ok(sitemap.includes('<loc>' + site + path + '</loc>'))
   }
+  assert.equal(titles.size, documentPaths.length)
   const graph = JSON.parse(
     read('index.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1],
   )

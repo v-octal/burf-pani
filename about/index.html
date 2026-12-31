@@ -1,0 +1,39 @@
+<h1>About Burf Pani · Last Bell</h1>
+<p>
+  Burf Pani · Last Bell is a free 3D browser game based on <a href="/baraf-pani/">Baraf Pani</a>, the
+  playground game of freeze tag. It puts one question on a three-minute clock. When your friend is frozen and
+  you’re the last runner, do you go back?
+</p>
+<figure>
+  <img
+    src="/courtyard.jpg"
+    width="1180"
+    height="710"
+    alt="A chaser in a red jersey faces a courtyard full of runners, a hopscotch grid, trees and a street cart."
+  />
+  <figcaption>The view from the Denner’s starting spot in a 12-player match.</figcaption>
+</figure>
+<h2>A courtyard on notebook paper</h2>
+<p>
+  Look down at the ground and you’ll see ruled paper beneath the hopscotch grid. The same lines run across the
+  scraps that hold the clock and score. Around the edges, shopfronts and balconies frame the chase.
+</p>
+<p>
+  The props change how a round plays out. A bench gives you a shortcut if you have enough stamina to vault it.
+  A cart breaks a straight chase. A tree can hide the turn that takes you back to a frozen teammate.
+</p>
+<h2>How the game works</h2>
+<p>
+  The courtyard and characters are built in code with Three.js. Your browser draws the scene from the player’s
+  eyes or from a camera behind them. In solo play, your device also runs the bots and decides when a tag or
+  rescue counts.
+</p>
+<p>
+  In an <a href="/multiplayer/">online room</a>, a Cloudflare Worker runs the shared match so each player gets
+  the same score and clock. Direct play uses WebRTC to connect browsers and lets one player’s device run the
+  match.
+</p>
+<p>
+  Explore the <a href="https://github.com/v-octal/burf-pani">game’s source code on GitHub</a> or learn
+  <a href="/how-to-play/">how to play</a>.
+</p>

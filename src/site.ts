@@ -19,13 +19,28 @@ export function gamePage(url: URL) {
   return url.origin + url.pathname
 }
 
+export const documentPaths = [
+  '/',
+  '/how-to-play/',
+  '/multiplayer/',
+  '/baraf-pani/',
+  '/tips-and-tricks/',
+  '/faq/',
+  '/about/',
+]
+
+export function documentPath(pathname: string) {
+  const path = pathname.replace(/\/index\.html$/, '/')
+  const canonical = path.endsWith('/') ? path : path + '/'
+  if (documentPaths.includes(canonical)) return canonical
+}
+
 // Redirect documents only. Previously loaded clients can still use the
 // WebSocket endpoint, and versioned assets remain fetchable without a hop.
 export function documentRedirect(url: URL) {
   if (![new URL(legacyWorker).hostname, 'www.burfpani.com', 'burfpani.com'].includes(url.hostname)) return
-  const path = url.pathname.replace(/\/index\.html$/, '/')
-  const canonical = path === '/how-to-play' ? '/how-to-play/' : path
-  if (!['/', '/how-to-play/'].includes(canonical)) return
+  const canonical = documentPath(url.pathname)
+  if (!canonical) return
   const target = site + canonical + url.search
   if (url.href !== target) return target
 }

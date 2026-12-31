@@ -67,12 +67,15 @@ body {
   line-height: 26px;
 }
 #loading a,
-#guide {
+#guide a {
   color: var(--ink);
   text-underline-offset: 3px;
 }
 #guide {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
   margin: 6px 0;
 }
 #brand span {

@@ -113,3 +113,67 @@ li::marker {
   color: var(--red);
   font-weight: 900;
 }
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em 1em;
+  margin: 1em 0 1.8em;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+nav a {
+  text-decoration: none;
+  padding: 0.15em 0;
+}
+nav a:hover,
+nav [aria-current] {
+  color: var(--red);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+figure {
+  margin: 1.45em 0;
+}
+figcaption {
+  font:
+    700 1.05em/1.35 Kalam,
+    cursive;
+  text-align: center;
+  margin-top: 0.7em;
+}
+.rescue {
+  display: grid;
+  grid-template-columns: minmax(110px, 28%) 1fr;
+  align-items: center;
+  gap: 1.3rem;
+}
+.rescue h2 {
+  margin-top: 0;
+}
+main > .play {
+  margin-top: 1rem;
+}
+@media (max-width: 32rem) {
+  body {
+    padding-top: 1rem;
+  }
+  header .play {
+    font-size: 0.9em;
+    padding: 0.35em 0.65em;
+  }
+  nav {
+    margin-bottom: 1em;
+  }
+  .rescue {
+    display: block;
+  }
+  .rescue img {
+    max-width: 12rem;
+    margin: 0 auto 1.6em;
+  }
+  td,
+  th {
+    padding: 0.35em;
+  }
+}

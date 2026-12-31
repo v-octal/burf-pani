@@ -12,7 +12,15 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/", "/index.html", "/how-to-play", "/how-to-play/", "/how-to-play/index.html"]
+    "run_worker_first": [
+      "/", "/index.html",
+      "/how-to-play", "/how-to-play/", "/how-to-play/index.html",
+      "/multiplayer", "/multiplayer/", "/multiplayer/index.html",
+      "/baraf-pani", "/baraf-pani/", "/baraf-pani/index.html",
+      "/tips-and-tricks", "/tips-and-tricks/", "/tips-and-tricks/index.html",
+      "/faq", "/faq/", "/faq/index.html",
+      "/about", "/about/", "/about/index.html"
+    ]
   },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }],

@@ -291,6 +291,11 @@ function show(title: string, html: string, action: string, settings = false) {
   $('#resume').textContent = action
   $('#exit').hidden = mode === 'lobby'
   modal.showModal()
+  // Keep long instructions at the top instead of scrolling to the first guide link.
+  if (!$('#guide').hidden) {
+    $('#heading').focus()
+    modal.scrollTop = 0
+  }
 }
 $('#settings').onclick = $('#teams').onclick = () => show('Settings', '', 'Done', true)
 function instructions() {

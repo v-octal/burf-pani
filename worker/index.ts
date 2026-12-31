@@ -1,4 +1,4 @@
-import { site, legacyWorker, documentRedirect } from '../src/site.ts'
+import { site, legacyWorker, documentPath, documentRedirect } from '../src/site.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { validTeams } from '../src/game.ts'
 import { canStart, chaserSeats, choose, type Lobby } from '../src/lobby.ts'
@@ -19,12 +19,7 @@ export default {
     if (request.method === 'GET' || request.method === 'HEAD') {
       const redirect = documentRedirect(url)
       if (redirect) return Response.redirect(redirect, 301)
-      if (
-        ['/', '/index.html', '/how-to-play', '/how-to-play/', '/how-to-play/index.html'].includes(
-          url.pathname,
-        )
-      )
-        return env.ASSETS.fetch(request)
+      if (documentPath(url.pathname)) return env.ASSETS.fetch(request)
     }
     if (url.pathname === '/health') return Response.json({ game: 'burf-pani', protocol: 1 })
     const route = /^\/v1\/(new|[A-HJ-NP-Z2-9]{6})$/.exec(url.pathname)

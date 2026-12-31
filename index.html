@@ -49,15 +49,29 @@
             "inLanguage": "en"
           },
           {
+            "@type": "WebPage",
+            "@id": "https://burfpani.com/#page",
+            "name": "Burf Pani · Last Bell",
+            "url": "https://burfpani.com/",
+            "inLanguage": "en",
+            "isPartOf": { "@id": "https://burfpani.com/#site" },
+            "mainEntity": { "@id": "https://burfpani.com/#game" }
+          },
+          {
             "@type": "VideoGame",
             "@id": "https://burfpani.com/#game",
             "name": "Burf Pani · Last Bell",
-            "alternateName": ["Burf Pani", "Baraf Pani", "Barf Pani"],
+            "alternateName": ["Burf Pani", "Baraf Pani", "Barf Pani", "बर्फ पानी"],
             "url": "https://burfpani.com/",
             "isPartOf": { "@id": "https://burfpani.com/#site" },
             "description": "A free 3D playground game of freeze tag. Play as a chaser or runner in three-minute matches against bots or friends.",
             "image": "https://burfpani.com/burf-pani.jpg",
             "inLanguage": "en",
+            "screenshot": [
+              "https://burfpani.com/courtyard.jpg",
+              "https://burfpani.com/bench-vault.jpg",
+              "https://burfpani.com/pani-call.jpg"
+            ],
             "gamePlatform": "Web browser",
             "applicationCategory": "GameApplication",
             "operatingSystem": "Any with a WebGL 2 browser",
@@ -137,11 +151,14 @@
     </div>
     <dialog id="modal" aria-labelledby="heading">
       <div id="standard">
-        <h2 id="heading"></h2>
+        <h2 id="heading" tabindex="-1"></h2>
         <div id="copy"></div>
-        <a id="guide" href="https://burfpani.com/how-to-play/" target="_blank" rel="noopener"
-          >Read the full Burf Pani guide</a
-        >
+        <div id="guide">
+          <a href="https://burfpani.com/how-to-play/" target="_blank" rel="noopener">Full guide</a>
+          <a href="https://burfpani.com/multiplayer/" target="_blank" rel="noopener">Play with friends</a>
+          <a href="https://burfpani.com/tips-and-tricks/" target="_blank" rel="noopener">Tips</a>
+          <a href="https://burfpani.com/faq/" target="_blank" rel="noopener">FAQ</a>
+        </div>
         <div id="teamSettings" hidden>
           <div class="teamRow" id="chasers">
             <strong><i data-icon="ice"></i>Chasers</strong>
@@ -275,12 +292,22 @@
     <main id="loading">
       <strong>Burf Pani · Last Bell</strong>
       <p>
-        Play 3D freeze tag online with friends or solo against bots. Freeze every runner, or call Pani and
-        help your team stay free until the bell.
+        Play <a href="https://burfpani.com/baraf-pani/">Baraf Pani</a>, the Indian playground game of freeze
+        tag, in 3D. Play free against bots or <a href="https://burfpani.com/multiplayer/">invite friends</a>.
+        Freeze every runner or keep your team free for three minutes.
       </p>
       <p id="loadStatus" role="status">Loading courtyard…</p>
-      <noscript>Enable JavaScript to play Burf Pani.</noscript>
-      <a href="https://burfpani.com/how-to-play/">How to play Burf Pani</a>
+      <noscript>
+        <p>
+          Enable JavaScript to play Burf Pani. You can read the
+          <a href="https://burfpani.com/tips-and-tricks/">strategy guide</a> and
+          <a href="https://burfpani.com/faq/">FAQ</a> without it.
+        </p>
+      </noscript>
+      <div>
+        <a href="https://burfpani.com/how-to-play/">How to play Burf Pani</a> ·
+        <a href="https://burfpani.com/about/">About Last Bell</a>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
